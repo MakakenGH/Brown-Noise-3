@@ -199,6 +199,14 @@ fun Modifier.glassChip(shape: Shape): Modifier = this
     .background(GlassChip)
     .border(1.dp, GlassRim.copy(alpha = 0.60f), shape)
 
+/** Flat glass for continuous lists; no per-row gradient banding. */
+fun Modifier.glassFlat(shape: Shape, accent: Color? = null): Modifier {
+    val base = if (accent != null) lerp(GlassTop, accent, 0.14f) else GlassTop
+    return this
+        .clip(shape)
+        .background(base.copy(alpha = 0.40f))
+}
+
 /**
  * Opaque surfaces are reserved for things that float over the app: the player
  * card, dialogs and floating status hints. They must not show the room through.
@@ -1090,24 +1098,6 @@ fun SoundRow(
 ) {
     val orbColor = soundOrbColor(sound.color.dot, sound.deep)
     val dot by animateFloatAsState(if (playing && active) 1f else 0.45f, tween(400), label = "status")
-    val texture = when {
-        sound.rain >= 0.35f -> "rain"
-        sound.plink >= 0.45f -> "plinks"
-        sound.wind >= 0.25f -> "wind"
-        sound.fan >= 0.35f -> "fan"
-        sound.air >= 0.28f -> "air"
-        sound.deep >= 0.70f -> "deep"
-        else -> null
-    }
-    val metaText = buildString {
-        append(sound.color.label)
-        append(" Noise")
-        if (texture != null) {
-            append(" · ")
-            append(texture)
-        }
-        if (active && playing) append(" · playing")
-    }
     val moveActions = buildList {
         onMoveUp?.let { move ->
             add(CustomAccessibilityAction("Move up") { move(); true })
@@ -1120,18 +1110,7 @@ fun SoundRow(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
-            .glassFill(shape, accent = if (active) orbColor else null)
-            .then(
-                if (active) {
-                    Modifier.background(
-                        Brush.horizontalGradient(
-                            listOf(orbColor.copy(alpha = 0.16f), Color.Transparent),
-                        ),
-                    )
-                } else {
-                    Modifier
-                },
-            )
+            .glassFlat(shape, accent = if (active) orbColor else null)
             .drawWithContent {
                 drawContent()
                 val stroke = 1.dp.toPx()
@@ -1222,7 +1201,7 @@ fun SoundRow(
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
-                    text = metaText,
+                    text = "${sound.color.label} Noise",
                     fontFamily = DmSans,
                     fontSize = 11.5.sp,
                     color = OnSurfaceVariant,
