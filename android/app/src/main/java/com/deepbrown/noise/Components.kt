@@ -199,6 +199,28 @@ fun Modifier.glassChip(shape: Shape): Modifier = this
     .background(GlassChip)
     .border(1.dp, GlassRim.copy(alpha = 0.60f), shape)
 
+/**
+ * Opaque surfaces are reserved for things that float over the app: the player
+ * card, dialogs and floating status hints. They must not show the room through.
+ */
+fun Modifier.solidSurface(
+    shape: Shape,
+    accent: Color? = null,
+): Modifier {
+    val top = if (accent != null) lerp(SolidTop, accent, 0.10f) else SolidTop
+    val bottom = if (accent != null) lerp(SolidSurface, accent, 0.05f) else SolidSurface
+    return this
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(top, bottom)))
+}
+
+fun Modifier.solidPanel(
+    shape: Shape,
+    accent: Color? = null,
+): Modifier = this
+    .solidSurface(shape, accent)
+    .border(1.dp, SolidRim, shape)
+
 /* ---------------------------------------------------------------------- */
 /* Icons drawn locally                                                     */
 /* ---------------------------------------------------------------------- */
@@ -748,13 +770,36 @@ fun SliderTrack(
             val thumbCenter = (value * w).coerceIn(3.dp.toPx(), w - 3.dp.toPx())
             val lineH = 4.dp.toPx()
 
-            // Fixed dot grid; the filled part simply covers the dots it passes.
-            val dot = 1.3.dp.toPx()
+            // A solid recess gives the scale a stable field on a glass card.
+            val recessH = 6.dp.toPx()
+            drawRoundRect(
+                color = ControlRecess,
+                topLeft = Offset(0f, cy - recessH / 2f),
+                size = Size(w, recessH),
+                cornerRadius = CornerRadius(recessH / 2f),
+            )
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.06f),
+                topLeft = Offset(0f, cy - recessH / 2f),
+                size = Size(w, recessH),
+                cornerRadius = CornerRadius(recessH / 2f),
+                style = Stroke(1.dp.toPx()),
+            )
+
+            // Warm dots stay readable over any aura; majors land every 5 steps.
+            val dot = 1.5.dp.toPx()
             val step = 14.dp.toPx()
             var x = 5.dp.toPx()
+            var index = 0
             while (x < w) {
-                drawCircle(Track, radius = dot, center = Offset(x, cy))
+                val major = index % 5 == 0
+                drawCircle(
+                    color = if (major) ControlDotMajor else ControlDot,
+                    radius = if (major) dot * 1.2f else dot,
+                    center = Offset(x, cy),
+                )
                 x += step
+                index++
             }
 
             drawRoundRect(
@@ -1208,8 +1253,7 @@ fun SavedToast(name: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .height(32.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brass.copy(alpha = 0.09f))
+            .solidSurface(RoundedCornerShape(16.dp))
             .border(1.dp, Brass.copy(alpha = 0.26f), RoundedCornerShape(16.dp))
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 12.dp),
@@ -1321,7 +1365,7 @@ fun PlayerCard(
                 ambientColor = Color.Black,
                 spotColor = Color.Black,
             )
-            .glassFill(shape, accent = cardAccent, strong = true)
+            .solidSurface(shape, accent = cardAccent)
             .drawBehind {
                 drawPlayerAura(
                     accent = cardAccent,
@@ -1670,61 +1714,70 @@ fun ConfirmDialog(
         onDismissRequest = { if (!confirming) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        AnimatedVisibility(
-            visible = !closing,
-            exit = fadeOut(tween(220)) + scaleOut(tween(220), targetScale = 0.96f),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Scrim)
+                .clickable(enabled = !confirming) { onDismiss() },
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp)
-                    .glassPanel(RoundedCornerShape(28.dp), strong = true)
-                    .padding(24.dp),
+            AnimatedVisibility(
+                visible = !closing,
+                exit = fadeOut(tween(220)) + scaleOut(tween(220), targetScale = 0.96f),
             ) {
-                Text(
-                    text = title,
-                    fontFamily = Fraunces,
-                    fontSize = 22.sp,
-                    lineHeight = 28.sp,
-                    letterSpacing = (-0.2).sp,
-                    color = OnSurface,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = message,
-                    fontFamily = DmSans,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    color = OnSurfaceVariant,
-                )
-                Spacer(Modifier.height(22.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                            .glassChip(RoundedCornerShape(16.dp))
-                            .clickable { if (!confirming) onDismiss() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("Cancel", fontFamily = DmSans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = OnSurface)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (destructive) Danger else OnSurface)
-                            .clickable { if (!confirming) confirming = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = confirmLabel,
-                            fontFamily = DmSans,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = if (destructive) DangerInk else Ink,
-                        )
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 28.dp)
+                        .solidPanel(RoundedCornerShape(28.dp))
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .padding(24.dp),
+                ) {
+                    Text(
+                        text = title,
+                        fontFamily = Fraunces,
+                        fontSize = 22.sp,
+                        lineHeight = 28.sp,
+                        letterSpacing = (-0.2).sp,
+                        color = OnSurface,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = message,
+                        fontFamily = DmSans,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = OnSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .solidPanel(RoundedCornerShape(16.dp))
+                                .clickable { if (!confirming) onDismiss() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Cancel", fontFamily = DmSans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = OnSurface)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (destructive) Danger else OnSurface)
+                                .clickable { if (!confirming) confirming = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = confirmLabel,
+                                fontFamily = DmSans,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = if (destructive) DangerInk else Ink,
+                            )
+                        }
                     }
                 }
             }

@@ -515,7 +515,7 @@ private fun PreviewHint(accent: Color) {
                 ambientColor = accent.copy(alpha = 0.25f),
                 spotColor = accent.copy(alpha = 0.25f),
             )
-            .glassFill(shape, accent = accent, strong = true)
+            .solidSurface(shape, accent = accent)
             .border(1.dp, accent.copy(alpha = 0.35f), shape)
             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 14.dp),
     ) {
