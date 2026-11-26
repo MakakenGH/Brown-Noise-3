@@ -130,8 +130,8 @@ the four noise colors meaningful and keeping the app's character.
 | `Text` | `#F4EBDD` | primary |
 | `TextSecondary` | `#C9B6A0` | body and subtitles |
 | `TextMuted` | `#A08A74` | metadata, hints, descriptions |
-| `Brass` | `#E3B77F` | primary controls, sliders, focus, links |
-| `BrassInk` | `#2B1B10` | text/icons on brass |
+| `Brass` | `#E3B77F` | slider fill, focus rings, links, toast rim, quiet highlights |
+| `Ink` | `#2B1B10` | text/icons on cream and brass |
 | `WhiteNoise` | `#EFE3D2` | White noise orb |
 | `BrownNoise` | `#C98B62` | Brown noise orb |
 | `PinkNoise` | `#D5A1A1` | Pink noise orb |
@@ -141,8 +141,8 @@ the four noise colors meaningful and keeping the app's character.
 | `DangerInk` | `#FFDAD2` | text on danger panel |
 
 All text pairs above pass WCAG AA on their intended surfaces (cream on
-`Ground` 15.8:1, secondary 9.5:1, muted 5.7:1, brass 10.1:1; brass ink on
-brass 9.0:1). Verify again after any adjustment.
+`Ground` 15.8:1, secondary 9.5:1, muted 5.7:1, brass 10.1:1; `Ink` on brass
+9.0:1 and on cream 14.0:1). Verify again after any adjustment.
 
 Rule: the noise color is the *light*, not the interface theme. Use it for:
 
@@ -154,8 +154,18 @@ Rule: the noise color is the *light*, not the interface theme. Use it for:
 
 Use `Brass` for:
 
-- sliders, tab selection, primary buttons, focus rings, links, timer choices;
-- text highlights and the saved toast.
+- slider fills, focus rings, links, the saved-toast rim and quiet text
+  highlights.
+
+Use cream (`Text`) as the fill for filled primary and selected controls:
+
+- `Save`, `Create a sound`, `Save sound` / `Save changes`;
+- the active editor tab;
+- the active sleep-timer, fade and sheet choice.
+
+Those cream fills use `Ink` for text and icons. Brass is never used as a large
+filled button or a selected pill; that keeps it feeling like light on a metal
+edge rather than a second brand color.
 
 Do not tint the whole screen with the noise color, and do not use the noise
 color as the fill for every slider.
@@ -219,14 +229,14 @@ Number values use tabular figures.
 ┌─────────────────────────────────────┐
 │ Colors of Noise                 ⚙  │  title 28sp, gear 48dp target
 │                                     │
-│  ●        ●        ●        ◉       │  4 equal stones, orb 44dp
-│ White    Brown     Pink    Green    │  labels 12.5sp
-│                                     │
+│  ●        ●        ●        ●       │  4 equal stones, orb 44dp
+│ White    Brown     Pink    Green    │  labels 12.5sp; only a quick
+│                                     │  sound ever selects a stone
 │ My sounds               6 sounds  + │  section 22sp, count 12.5sp
 │ ┌─────────────────────────────────┐ │
 │ │ ◉  Slow emerald             ⋮  │ │  row min 76dp, title 15.5sp
-│ │    Green noise                  │ │
-│ │ ○  Rain on glass            ⋮  │ │
+│ │    Green noise                  │ │  (Green stone above has a passive
+│ │ ○  Rain on glass            ⋮  │ │   pool, not a selected state)
 │ │    Pink noise                   │ │
 │ │ ○  Deep brown               ⋮  │ │
 │ │    Brown noise                  │ │
@@ -246,6 +256,11 @@ Number values use tabular figures.
   a soft pool beneath the orb; the label becomes `Text` and semibold. The
   active orb grows 34→44dp with a spring; inactive stays 34dp. The full-screen
   aura warms to that color over 500ms.
+- Quick-color selection means *a quick sound of that color is playing*. When a
+  saved sound is playing, the stone of its color gets only a passive 6% pool of
+  its color: no wash, no enlargement, no `selected` semantics. Tapping it still
+  starts or pauses a quick sound of that color, as today. The player card and
+  aura carry the saved sound's color; the stones never imply they control it.
 - `My sounds` header: count as "6 sounds" (singular "1 sound"), 12.5sp muted,
   and a 48dp add button. If there are no sounds, show the empty state instead of
   the list.
@@ -264,11 +279,15 @@ Number values use tabular figures.
   loops.` 12sp muted.
 - Floating player: 88dp high, opaque `SurfaceHigh`, 1dp rim in the sound color,
   20dp radius, 12dp bottom margin above the nav inset. 52dp orb with a soft
-  halo; title 19sp Fraunces; subtitle 13sp `Green noise`; a 12.5sp timer
-  readout replaces the old 20dp chip (`12 min left`). The entire card body opens
-  the editor; the 52dp play switch toggles. The play switch uses the sound
-  color, dark ink, and a 2dp ring around it showing remaining timer when one is
-  set. The player slides in on load and out on stop.
+  halo; title 19sp Fraunces; subtitle 13sp `Green noise`. The card body opens
+  the editor. The 52dp play switch toggles playback and uses the sound color,
+  dark ink, and a 2dp ring around it showing the remaining timer when one is
+  set. The timer readout (`12 min left`, 12.5sp) sits after the subtitle and is
+  its own 48dp target; tapping it opens Playback settings without opening the
+  editor. Without a timer, home has no trailing readout. The player slides in
+  on load and out on stop.
+- Selection semantics on the quick stones follow quick playback only. A passive
+  color presence for a saved sound is visual, never announced as selected.
 - Saved toast: 36dp high, solid `SurfaceHigher`, 1dp brass rim, 12.5sp, sits
   12dp above the player. Copy stays `Saved · <name>`.
 - While paused, nothing on the home screen animates except user-driven press
@@ -300,13 +319,18 @@ Number values use tabular figures.
   tick marks. Start/end labels 12.5sp. Group contents stay exactly as today:
   Body: Rumble, Width. Air: Air, Wind, Fan. Water: Rain, Drops, Plink. Motion:
   Swell, Drift.
-- Bottom player: same component as home, title `Untitled sound` or the draft
-  name, subtitle `Green noise`, status label `Preview` / `Previewing` at 12.5sp
-  with a small play/pause glyph, no 20dp chip. The one-time preview hint is a
-  static 13sp tooltip that fades in once and auto-hides after 8 seconds; it does
-  not pulse forever. It still points at the play switch.
-- Save: if the name is blank, open the name sheet; otherwise save. Success
-  returns home, shows the toast, and the saved sound is first in the list.
+- Bottom player: same component as home. Title is `Untitled sound` or the draft
+  name; subtitle is `Green noise`. The trailing readout after the subtitle is
+  `Preview` / `Previewing` at 12.5sp when no timer is set, or `12 min left` when
+  one is; tapping it opens Playback settings over the editor. The player body is
+  inert here (there is nowhere to open); only the 52dp play switch toggles
+  preview. The 2dp ring around the switch shows timer progress. The one-time
+  preview hint is a static 13sp tooltip that fades in once and auto-hides after
+  8 seconds; it does not pulse forever. It points at the play switch.
+- Save: if the name is blank, open the name sheet; otherwise save. A newly
+  created sound becomes first in the list; editing an existing sound replaces it
+  in place and keeps the user's custom order. Success returns home and shows the
+  toast.
 
 #### Sheets and dialog
 
@@ -372,19 +396,28 @@ Single motion language in `Theme.kt`:
 
 - Quick color: tapping starts that sound; tapping the playing active color
   pauses; tapping the paused active color resumes. The selected stone is
-  reflected immediately (optimistic) and corrected by service state.
+  reflected immediately (optimistic) and corrected by service state. A saved
+  sound lights its matching stone passively but does not select it; tapping that
+  stone still starts a quick sound of its color.
 - Saved row: tapping the body plays/pauses; the overflow button opens the menu.
   The active row shows a play/pause glyph, not a decorative pulsing dot.
-- Timer: the player shows `12 min left` at 12.5sp; tapping that text (48dp
+- Player: on home, the card body opens the editor, the play switch toggles, and
+  the timer readout opens Playback settings. In the editor, the card body is
+  inert and only the switch controls preview; the timer readout (when set) opens
+  Playback settings over the editor.
+- Timer: both players show `12 min left` at 12.5sp; tapping that text (48dp
   target) opens Playback settings. The ring around the play switch is the
-  secondary cue. Timer state remains visible while the app is open.
+  secondary cue. In the editor the timer readout replaces the `Preview` label
+  while a timer is active; the switch icon already communicates preview state.
+  Timer state remains visible while the app is open.
 - Reorder: long-press, lift, drag; auto-scroll at the edges; accessibility
   actions remain. The hint is shown once and is larger.
 - Rename: placeholder corrected; select-all; keyboard action saves; disabled
   save until non-blank.
 - Delete: confirmation with explicit copy; no accidental swipe deletion.
-- Save: toast `Saved · <name>`; newly saved sound appears first; if it was being
-  previewed, playback becomes the saved sound without a seam.
+- Save: toast `Saved · <name>`; a newly created sound appears first, while
+  editing an existing sound keeps its place. If it was being previewed,
+  playback becomes the saved sound without a seam.
 - Errors: keep the existing Toast for service errors; do not add a modal.
 
 ### Performance
@@ -417,10 +450,13 @@ Single motion language in `Theme.kt`:
   ≥3:1. Re-check the final tokens.
 - Do not rely on color alone: active states also use size, wash, label weight,
   outline or a glyph.
-- TalkBack: announce selected state on colors, tabs, timer and fade choices;
-  give the player a clear "Open <sound>" description and the switch a separate
-  play/pause description; mark section titles as headings; keep the reorder
-  custom actions. Add a polite live region for Saved and timer expiry.
+- TalkBack: announce selected state on quick-color stones only while a quick
+  sound of that color plays, plus tabs, timer and fade choices. A passive color
+  presence for a saved sound is not announced as selected. Give the home player
+  a clear "Open <sound>" description, the switch a separate play/pause
+  description, and the timer readout a "Playback settings" description; mark
+  section titles as headings; keep the reorder custom actions. Add a polite live
+  region for Saved and timer expiry.
 - Reduced motion is honoured automatically, not only through a setting.
 - Focus order follows reading order; settings gear and player switch are
   reachable; no focus traps in sheets.
@@ -440,7 +476,9 @@ Single motion language in `Theme.kt`:
 ### What stays exactly the same
 
 - All four noise colors and their parameters.
-- Saving, editing, renaming, deleting and reordering sounds.
+- Saving, editing, renaming, deleting and reordering sounds. New sounds are
+  added at the top; editing a sound replaces it in place. Quick-color taps
+  always start or pause a quick sound, never a saved sound.
 - Quick play, lock-screen/media-session controls, background service.
 - The editor's preset list, parameter groups and values, random surprise.
 - Live preview and adopting preview into a saved sound.
