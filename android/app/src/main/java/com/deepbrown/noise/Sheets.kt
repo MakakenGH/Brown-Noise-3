@@ -60,7 +60,18 @@ private fun Sheet(
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         dragHandle = { SheetHandle() },
     ) {
-        content()
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Bg, SheetGlow),
+                    ),
+                ),
+        ) {
+            content()
+        }
     }
 }
 
@@ -112,7 +123,13 @@ fun SoundSettingsSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .glassPanel(RoundedCornerShape(24.dp), accent = Danger),
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(DangerPanelTop, DangerSurface),
+                        ),
+                    )
+                    .border(1.dp, Danger.copy(alpha = 0.30f), RoundedCornerShape(24.dp)),
             ) {
                 ActionRow(
                     label = "Delete sound",

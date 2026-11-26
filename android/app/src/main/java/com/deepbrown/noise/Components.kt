@@ -794,20 +794,26 @@ fun SliderTrack(
                 style = Stroke(1.dp.toPx()),
             )
 
-            // Warm dots stay readable over any aura; majors land every 5 steps.
-            val dot = 1.5.dp.toPx()
-            val step = 14.dp.toPx()
-            var x = 5.dp.toPx()
-            var index = 0
-            while (x < w) {
-                val major = index % 5 == 0
-                drawCircle(
-                    color = if (major) ControlDotMajor else ControlDot,
-                    radius = if (major) dot * 1.2f else dot,
-                    center = Offset(x, cy),
-                )
-                x += step
-                index++
+            // Quarter markers at 25 / 50 / 75%, with four subdots per quarter.
+            val smallDot = 1.35.dp.toPx()
+            val majorDot = 2.0.dp.toPx()
+            val quarter = w / 4f
+            for (section in 0 until 4) {
+                val start = quarter * section
+                for (i in 1..4) {
+                    drawCircle(
+                        color = ControlDot,
+                        radius = smallDot,
+                        center = Offset(start + quarter * (i / 5f), cy),
+                    )
+                }
+                if (section < 3) {
+                    drawCircle(
+                        color = ControlDotMajor,
+                        radius = majorDot,
+                        center = Offset(start + quarter, cy),
+                    )
+                }
             }
 
             drawRoundRect(
