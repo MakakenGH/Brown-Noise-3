@@ -237,7 +237,7 @@ In `Components.kt`, implement `rememberTimerRemaining` with a one-second `Launch
 
 Use the 88dp floating surface from the spec. The layout is a row: 52dp orb with halo, a body column (title 19sp Fraunces, subtitle 13sp), a timer/status readout, and the 52dp play switch. The body is clickable only when `onOpen != null`; the switch is its own clickable; the readout is its own 48dp clickable that calls `onOpenTimer`. This avoids nested clickable semantics.
 
-Draw the timer ring around the switch with `drawArc` using `timerProgress(timerRemainingMs, timerTotalMs)` and a 2dp stroke, only while `timerRemainingMs > 0`. Readout precedence: `starting` shows `Starting…`; otherwise `playerReadout(timerRemainingMs, statusText)`.
+Draw the timer ring around the switch with `drawArc` using `timerProgress(timerRemainingMs, timerTotalMs)` and a 2dp stroke, only while `timerRemainingMs > 0`. When a timer is first set, animate the sweep from 0 to the current progress over 400ms; the one-second countdown can update without a new entrance animation. Readout precedence: `starting` shows `Starting…`; otherwise `playerReadout(timerRemainingMs, statusText)`.
 
 Give the body the content description `Open $title`, the switch `Play`/`Pause`, and the readout `Playback settings`. The play switch fires a `TextHandleMove` haptic on press. Do not animate the card background. While playing, the orb halo may follow `visuals.value.level` with at most ±4% scale and ±5% alpha; no other part of the card moves.
 
@@ -616,7 +616,7 @@ cd android
 
 Expected: BUILD SUCCESSFUL for all three; the release APK is at `android/app/build/outputs/apk/release/app-release.apk`.
 
-Install the debug build, then capture the final set: home paused, home playing, editor, playback sheet, rename sheet, confirm dialog. Confirm the four noise colors, quick play, saved playback, editor preview, timer, fades and background playback still work.
+Install the debug build, then capture the final set: home paused, home playing, editor, playback sheet, rename sheet, confirm dialog. Confirm the four noise colors, quick play, saved playback, editor preview, timer, fades and background playback still work. Check the dark-room acceptance: no pure white surface and no sudden bright flash on launch, play or pause.
 
 - [ ] **Step 5: Check the diff for accidental audio changes**
 
