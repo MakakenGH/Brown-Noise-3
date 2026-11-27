@@ -1,8 +1,6 @@
 package com.deepbrown.noise
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -89,10 +87,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -110,7 +111,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -439,7 +439,9 @@ fun SheetHandle() {
 fun SheetTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { heading() },
         fontFamily = Fraunces,
         fontSize = 24.sp,
         lineHeight = 30.sp,
@@ -466,6 +468,7 @@ fun PrimaryButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
+    val haptics = LocalHapticFeedback.current
     val background by animateColorAsState(
         if (enabled) OnSurface else SurfaceHigh,
         tween(Motion.StateMs),
@@ -480,7 +483,10 @@ fun PrimaryButton(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .pressable(scale = 0.98f, enabled = enabled, onClick = onClick)
+            .pressable(scale = 0.98f, enabled = enabled) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
             .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.verticalGradient(
@@ -653,12 +659,12 @@ fun ColorSelector(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(color)
                         }
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (active) color.dot.copy(alpha = 0.08f) else Color.Transparent)
-                        .semantics {
+                        .semantics(mergeDescendants = true) {
                             contentDescription = "${color.label} noise"
                             this.selected = active
-                        },
+                        }
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (active) color.dot.copy(alpha = 0.08f) else Color.Transparent),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -766,7 +772,7 @@ fun SliderTrack(
     Box(
         modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(48.dp)
             .pointerInput(accent) {
                 detectTapGestures { offset ->
                     val next = (offset.x / size.width).coerceIn(0f, 1f)
@@ -962,7 +968,7 @@ fun PresetRow(
 private fun PresetChip(label: String, dot: Color, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .pressable(scale = 0.94f, onClick = onClick)
             .paperChip(RoundedCornerShape(22.dp))
             .padding(horizontal = 14.dp),
@@ -1030,6 +1036,7 @@ fun HomeHeader(
     ) {
         Text(
             text = "Colors of Noise",
+            modifier = Modifier.semantics { heading() },
             fontFamily = FrauncesDisplay,
             fontSize = 28.sp,
             lineHeight = 34.sp,
@@ -1056,6 +1063,7 @@ fun SectionHeader(title: String, trailing: String? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = title,
+            modifier = Modifier.semantics { heading() },
             fontFamily = Fraunces,
             fontSize = 22.sp,
             lineHeight = 28.sp,
@@ -1078,6 +1086,7 @@ fun SoundsHeader(
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = "My sounds",
+            modifier = Modifier.semantics { heading() },
             fontFamily = Fraunces,
             fontSize = 22.sp,
             lineHeight = 28.sp,
@@ -1200,13 +1209,13 @@ fun SoundRow(
                     )
                 }
             }
-            .pressable(scale = 0.998f) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onPlay()
-            }
             .semantics {
                 this.selected = active
                 if (moveActions.isNotEmpty()) customActions = moveActions
+            }
+            .pressable(scale = 0.998f) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onPlay()
             }
             .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1246,12 +1255,16 @@ fun SoundRow(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
+                .semantics {
+                    contentDescription = "${sound.name} options"
+                    role = Role.Button
+                }
                 .pressable(scale = 0.86f, onClick = onMenu),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 Icons.Default.MoreVert,
-                contentDescription = "${sound.name} options",
+                contentDescription = null,
                 tint = OnSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
@@ -1296,270 +1309,6 @@ fun SavedToast(name: String, modifier: Modifier = Modifier) {
                 modifier = Modifier.widthIn(max = 190.dp),
             )
         }
-    }
-}
-
-@Composable
-fun PlayerChip(
-    text: String,
-    leading: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    tint: Color = OnSurfaceVariant,
-    onClick: (() -> Unit)? = null,
-) {
-    val click = if (onClick != null) Modifier.noRippleClickable(onClick = onClick) else Modifier
-    Row(
-        modifier = modifier
-            .height(20.dp)
-            .paperChip(RoundedCornerShape(7.dp))
-            .then(click)
-            .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        leading()
-        Spacer(Modifier.width(3.dp))
-        Text(
-            text = text,
-            style = Numeric,
-            fontSize = 10.sp,
-            color = tint,
-            maxLines = 1,
-        )
-    }
-}
-
-/**
- * The one player card used above the home list and in the editor.
- * The orb is the only meter: it breathes with the low end while the card's
- * light field drifts around it. There is no second waveform to compete with it.
- */
-@Composable
-fun PlayerCard(
-    title: String,
-    subtitle: String,
-    accent: Color,
-    orbColor: Color,
-    playing: Boolean,
-    visuals: State<AudioVisuals>,
-    onOpen: () -> Unit,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    statusChip: (@Composable () -> Unit)? = null,
-    playDescription: String = "Play",
-    pauseDescription: String = "Pause",
-) {
-    val cardAccent by animateColorAsState(
-        targetValue = accent,
-        animationSpec = tween(1_200, easing = FastOutSlowInEasing),
-        label = "player accent",
-    )
-    val orbTint by animateColorAsState(
-        targetValue = orbColor,
-        animationSpec = tween(1_200, easing = FastOutSlowInEasing),
-        label = "player orb",
-    )
-    val pauseFade by animateFloatAsState(
-        targetValue = if (playing) 1f else 0f,
-        animationSpec = tween(650, easing = Motion.EaseOut),
-        label = "card energy",
-    )
-    val shape = RoundedCornerShape(24.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(80.dp)
-            .pressable(scale = 0.995f, onClick = onOpen)
-            .shadow(
-                elevation = 18.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black,
-                spotColor = Color.Black,
-            )
-            .floatingFill(shape, accent = cardAccent)
-            .drawBehind {
-                drawPlayerAura(
-                    accent = cardAccent,
-                    energy = (visuals.value.level * pauseFade).coerceIn(0f, 1f),
-                    low = (visuals.value.low * pauseFade).coerceIn(0f, 1f),
-                    air = (visuals.value.air * pauseFade).coerceIn(0f, 1f),
-                    phase = visuals.value.phase,
-                )
-            }
-            .border(1.dp, cardAccent.copy(alpha = 0.26f), shape),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .graphicsLayer {
-                        val s = 1f + visuals.value.level * pauseFade * 0.16f
-                        scaleX = s
-                        scaleY = s
-                    }
-                    .drawBehind {
-                        val min = size.minDimension
-                        val e = (visuals.value.level * pauseFade).coerceIn(0f, 1f)
-                        val halo = min * (0.58f + e * 0.28f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    cardAccent.copy(alpha = 0.24f + e * 0.30f),
-                                    Color.Transparent,
-                                ),
-                                center = center,
-                                radius = halo,
-                            ),
-                            radius = halo,
-                        )
-                        drawCircle(
-                            color = cardAccent.copy(alpha = 0.16f + e * 0.18f),
-                            radius = min * (0.54f + e * 0.04f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                ColorOrb(
-                    color = orbTint,
-                    size = 42.dp,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = title,
-                    fontFamily = Fraunces,
-                    fontSize = 17.sp,
-                    lineHeight = 20.sp,
-                    color = OnSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = subtitle,
-                        fontFamily = DmSans,
-                        fontSize = 11.5.sp,
-                        color = OnSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (statusChip != null) {
-                        Spacer(Modifier.width(7.dp))
-                        statusChip()
-                    }
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .pressable(scale = 0.90f, onClick = onToggle)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(lerp(cardAccent, Color.White, 0.16f), cardAccent),
-                        ),
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                    .semantics {
-                        contentDescription = if (playing) pauseDescription else playDescription
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Crossfade(playing, animationSpec = tween(180), label = "play state") { isPlaying ->
-                    PlayPauseIcon(isPlaying, Ink, 18.dp)
-                }
-            }
-        }
-    }
-}
-
-/** Two slow colour fields, behind the card content. */
-private fun DrawScope.drawPlayerAura(
-    accent: Color,
-    energy: Float,
-    low: Float,
-    air: Float,
-    phase: Float,
-) {
-    val w = size.width
-    val h = size.height
-    val e = energy.coerceIn(0f, 1f)
-    val drift = sin(phase * 2.0 * PI).toFloat()
-    val drift2 = sin(phase * 2.0 * PI + 1.7).toFloat()
-
-    val primaryX = w * (0.16f + drift * 0.035f)
-    val primaryY = h * (0.58f + drift2 * 0.06f)
-    val primaryRadius = h * (0.98f + e * 0.30f)
-    drawCircle(
-        brush = Brush.radialGradient(
-            0f to accent.copy(alpha = 0.22f + e * 0.22f + low * 0.06f),
-            0.48f to accent.copy(alpha = 0.08f + e * 0.09f),
-            1f to Color.Transparent,
-            center = Offset(primaryX, primaryY),
-            radius = primaryRadius,
-        ),
-        radius = primaryRadius,
-        center = Offset(primaryX, primaryY),
-    )
-
-    val secondaryX = w * (0.84f - drift * 0.03f)
-    val secondaryY = h * (0.28f + drift2 * 0.05f)
-    val secondaryRadius = h * (0.82f + e * 0.22f)
-    drawCircle(
-        brush = Brush.radialGradient(
-            0f to lerp(accent, Color.White, 0.20f).copy(alpha = 0.10f + e * 0.10f + air * 0.06f),
-            1f to Color.Transparent,
-            center = Offset(secondaryX, secondaryY),
-            radius = secondaryRadius,
-        ),
-        radius = secondaryRadius,
-        center = Offset(secondaryX, secondaryY),
-    )
-
-    drawRect(
-        brush = Brush.verticalGradient(
-            0f to Color.Transparent,
-            1f to accent.copy(alpha = 0.04f + e * 0.05f),
-        ),
-    )
-}
-
-@Composable
-fun TimerGlyph(tint: Color, size: Dp) {
-    Canvas(Modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        drawCircle(
-            color = tint.copy(alpha = 0.8f),
-            radius = minOf(w, h) * 0.42f,
-            style = Stroke(width = 1.1.dp.toPx()),
-        )
-        drawLine(
-            color = tint.copy(alpha = 0.8f),
-            start = Offset(w * 0.5f, h * 0.5f),
-            end = Offset(w * 0.5f, h * 0.24f),
-            strokeWidth = 1.1.dp.toPx(),
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-        )
-        drawLine(
-            color = tint.copy(alpha = 0.8f),
-            start = Offset(w * 0.5f, h * 0.5f),
-            end = Offset(w * 0.72f, h * 0.58f),
-            strokeWidth = 1.1.dp.toPx(),
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-        )
     }
 }
 
@@ -1663,7 +1412,7 @@ fun EmptySounds(
                     Presets.take(3).forEach { preset ->
                         Row(
                             modifier = Modifier
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .pressable(scale = 0.95f) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onPreset(preset)
@@ -1696,7 +1445,7 @@ fun EmptySounds(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 18.dp),
             fontFamily = DmSans,
-            fontSize = 12.sp,
+            fontSize = 12.5.sp,
             color = OnSurface.copy(alpha = 0.50f),
         )
     }
@@ -1796,7 +1545,7 @@ fun ConfirmDialog(
                                 fontFamily = DmSans,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,
-                                color = if (destructive) DangerInk else Ink,
+                                color = Ink,
                             )
                         }
                     }

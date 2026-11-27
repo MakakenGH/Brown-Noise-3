@@ -2,7 +2,6 @@ package com.deepbrown.noise
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -40,6 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -322,7 +323,12 @@ private fun ChoiceChipRow(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
+                    .height(48.dp)
+                    .semantics {
+                        contentDescription = label
+                        this.selected = active
+                        role = Role.RadioButton
+                    }
                     .pressable(scale = 0.94f) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(value)
@@ -340,8 +346,7 @@ private fun ChoiceChipRow(
                         } else {
                             Modifier.paperChip(shape)
                         },
-                    )
-                    .semantics { this.selected = active },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

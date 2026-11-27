@@ -32,22 +32,9 @@ val Track = GroundDeep
 
 val Ink = Color(0xFF2B1B10)
 val Brass = Color(0xFFE3B77F)
-val BrassInk = Ink
 
-/* Temporary aliases for the old surfaces while Tasks 2–8 replace them. */
-val GlassTop = Surface
-val GlassBottom = Surface
-val GlassRim = Hairline
-val GlassChip = SurfaceHigh
-val SheetGlow = SurfaceHigh
-val SolidSurface = SurfaceHigh
-val SolidTop = SurfaceHigher
-val SolidSecondary = SurfaceHigher
-val SolidRim = Hairline
 val Scrim = Color(0x80000000)
 val ControlRecess = GroundDeep
-val ControlDot = Color(0x66C9B6A0)
-val ControlDotMajor = Color(0xA3C9B6A0)
 val DangerPanelTop = Color(0xFF3B1D18)
 val Danger = Color(0xFFD98B7D)
 val DangerInk = Color(0xFFFFDAD2)
@@ -171,7 +158,7 @@ fun ColorsOfNoiseTheme(content: @Composable () -> Unit) {
             surfaceVariant = SurfaceHigh,
             onSurfaceVariant = OnSurfaceVariant,
             outline = Hairline,
-            outlineVariant = Track,
+            outlineVariant = GroundDeep,
             error = Danger,
             onError = DangerInk,
         ),

@@ -102,11 +102,11 @@ fun PlayerBar(
                 .then(
                     if (onOpen != null) {
                         Modifier
-                            .pressable(scale = 0.995f, onClick = onOpen)
                             .semantics {
                                 contentDescription = "Open $title"
                                 role = Role.Button
                             }
+                            .pressable(scale = 0.995f, onClick = onOpen)
                     } else {
                         Modifier
                     },
@@ -163,11 +163,11 @@ fun PlayerBar(
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .widthIn(min = 48.dp)
-                                .pressable(scale = 0.98f, onClick = onOpenTimer)
                                 .semantics {
                                     contentDescription = "Playback settings"
                                     role = Role.Button
                                 }
+                                .pressable(scale = 0.98f, onClick = onOpenTimer)
                                 .padding(horizontal = 2.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
@@ -210,6 +210,10 @@ fun PlayerBar(
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .semantics {
+                        contentDescription = if (playing) pauseDescription else playDescription
+                        role = Role.Button
+                    }
                     .pressable(scale = 0.90f) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggle()
@@ -220,11 +224,7 @@ fun PlayerBar(
                             listOf(cardAccent.copy(alpha = 0.98f), cardAccent),
                         ),
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                    .semantics {
-                        contentDescription = if (playing) pauseDescription else playDescription
-                        role = Role.Button
-                    },
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Crossfade(playing, animationSpec = tween(180), label = "play state") { isPlaying ->

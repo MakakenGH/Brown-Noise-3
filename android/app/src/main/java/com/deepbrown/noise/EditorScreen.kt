@@ -66,8 +66,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -113,6 +116,7 @@ fun EditorScreen(
     )
     val wave = rememberCalmWave(scope, previewing, points = 30)
     val timerRemaining = rememberTimerRemaining(timerEndWall)
+    val saveFeedback = LocalHapticFeedback.current
     val accent by androidx.compose.animation.animateColorAsState(
         targetValue = draft.color.dot,
         animationSpec = tween(500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -167,6 +171,7 @@ fun EditorScreen(
                 ) {
                     Text(
                         text = if (editing) "Edit sound" else "New sound",
+                        modifier = Modifier.semantics { heading() },
                         fontFamily = Fraunces,
                         fontSize = 22.sp,
                         lineHeight = 28.sp,
@@ -178,7 +183,12 @@ fun EditorScreen(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .pressable(scale = 0.94f) {
-                            if (draft.name.isBlank()) showNameSheet = true else onSave(draft)
+                            if (draft.name.isBlank()) {
+                                showNameSheet = true
+                            } else {
+                                saveFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSave(draft)
+                            }
                         }
                         .clip(RoundedCornerShape(24.dp))
                         .background(
@@ -348,13 +358,17 @@ private fun EditorTabs(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .semantics {
+                        contentDescription = group.label
+                        this.selected = active
+                        role = Role.Tab
+                    }
                     .pressable(scale = 0.96f) {
                         if (!active) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(group)
                     }
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (active) OnSurface else Color.Transparent)
-                    .semantics { this.selected = active },
+                    .background(if (active) OnSurface else Color.Transparent),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
