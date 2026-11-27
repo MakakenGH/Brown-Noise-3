@@ -95,6 +95,8 @@ fun EditorScreen(
     starting: Boolean,
     scope: () -> FloatArray?,
     bands: () -> FloatArray?,
+    visualTier: VisualTier,
+    onVisualJank: () -> Unit,
     onDraftChanged: (Draft) -> Unit,
     onBack: () -> Unit,
     onSave: (Draft) -> Unit,
@@ -105,14 +107,13 @@ fun EditorScreen(
     var showNameSheet by remember { mutableStateOf(false) }
     var showDiscard by remember { mutableStateOf(false) }
     var group by remember { mutableStateOf(EditorGroup.Body) }
-    val tierState = rememberVisualTier()
-    val tier by tierState
+    val tier = visualTier
     val visuals = rememberAudioVisuals(
         scope = scope,
         bands = bands,
         playing = previewing,
         tier = tier,
-        onJank = { tierState.value = VisualTier.Lite },
+        onJank = onVisualJank,
     )
     val wave = rememberCalmWave(scope, previewing, points = 30)
     val timerRemaining = rememberTimerRemaining(timerEndWall)

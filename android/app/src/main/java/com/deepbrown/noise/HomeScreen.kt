@@ -63,6 +63,8 @@ fun HomeScreen(
     deep: Float,
     scope: () -> FloatArray?,
     bands: () -> FloatArray?,
+    visualTier: VisualTier,
+    onVisualJank: () -> Unit,
     onQuick: (NoiseColor) -> Unit,
     onPlaySound: (SavedSound) -> Unit,
     onSoundMenu: (SavedSound) -> Unit,
@@ -87,14 +89,13 @@ fun HomeScreen(
         animationSpec = tween(500, easing = Motion.EaseOut),
         label = "home aura",
     )
-    val tierState = rememberVisualTier()
-    val tier by tierState
+    val tier = visualTier
     val visuals = rememberAudioVisuals(
         scope = scope,
         bands = bands,
         playing = playing,
         tier = tier,
-        onJank = { tierState.value = VisualTier.Lite },
+        onJank = onVisualJank,
     )
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current

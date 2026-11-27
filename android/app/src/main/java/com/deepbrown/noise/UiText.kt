@@ -20,7 +20,15 @@ fun timerProgress(remainingMs: Long, totalMs: Long): Float {
     return (remainingMs.toFloat() / totalMs).coerceIn(0f, 1f)
 }
 
-fun playerReadout(remainingMs: Long, statusText: String?): String? =
-    formatTimerReadout(remainingMs) ?: statusText
+fun playerReadout(
+    remainingMs: Long,
+    statusText: String?,
+    timerFinished: Boolean = false,
+    starting: Boolean = false,
+): String? = when {
+    starting -> "Starting…"
+    timerFinished -> "Timer finished"
+    else -> formatTimerReadout(remainingMs) ?: statusText
+}
 
 fun noiseSubtitle(colorLabel: String): String = "$colorLabel noise"

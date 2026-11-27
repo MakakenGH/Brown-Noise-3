@@ -22,8 +22,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,14 +40,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 /**
  * The one player used above the home list and in the editor.
@@ -79,7 +87,27 @@ fun PlayerBar(
         animationSpec = tween(500, easing = Motion.EaseOut),
         label = "player orb",
     )
-    val readout = if (starting) "Starting…" else playerReadout(timerRemainingMs, statusText)
+    var lastTimerRemaining by remember { mutableLongStateOf(0L) }
+    var timerFinished by remember { mutableStateOf(false) }
+    LaunchedEffect(timerRemainingMs) {
+        if (timerRemainingMs > 0L) {
+            lastTimerRemaining = timerRemainingMs
+            timerFinished = false
+        } else if (lastTimerRemaining in 1L..2_000L) {
+            lastTimerRemaining = 0L
+            timerFinished = true
+            delay(4_000)
+            timerFinished = false
+        } else {
+            lastTimerRemaining = 0L
+        }
+    }
+    val readout = playerReadout(
+        remainingMs = timerRemainingMs,
+        statusText = statusText,
+        timerFinished = timerFinished,
+        starting = starting,
+    )
     val ringProgress by animateFloatAsState(
         targetValue = timerProgress(timerRemainingMs, timerTotalMs),
         animationSpec = tween(400, easing = Motion.EaseOut),
@@ -166,6 +194,7 @@ fun PlayerBar(
                                 .semantics {
                                     contentDescription = "Playback settings"
                                     role = Role.Button
+                                    liveRegion = LiveRegionMode.Polite
                                 }
                                 .pressable(scale = 0.98f, onClick = onOpenTimer)
                                 .padding(horizontal = 2.dp),
@@ -175,7 +204,7 @@ fun PlayerBar(
                                 text = readout,
                                 style = Numeric,
                                 fontSize = 12.5.sp,
-                                color = if (timerRemainingMs > 0) Brass else OnSurfaceVariant,
+                                color = if (timerRemainingMs > 0 || timerFinished) Brass else OnSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

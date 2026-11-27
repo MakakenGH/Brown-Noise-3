@@ -38,6 +38,13 @@ class UiTextTest {
     }
 
     @Test
+    fun timerFinishedAndStartingWinOverStatus() {
+        assertEquals("Timer finished", playerReadout(0L, "Previewing", timerFinished = true))
+        assertEquals("Starting…", playerReadout(120_000L, null, starting = true))
+        assertEquals("12 min left", playerReadout(12 * 60_000L, null, starting = false))
+    }
+
+    @Test
     fun noiseSubtitleIsSentenceCase() {
         assertEquals("Green noise", noiseSubtitle("Green"))
     }

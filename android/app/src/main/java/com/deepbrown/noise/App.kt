@@ -61,6 +61,8 @@ fun ColorsOfNoiseApp(
     var previewHintDismissed by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<SavedSound?>(null) }
     var savedId by remember { mutableStateOf<String?>(null) }
+    val tierState = rememberVisualTier()
+    val tier = tierState.value
 
     LaunchedEffect(savedId) {
         if (savedId != null) {
@@ -115,14 +117,17 @@ fun ColorsOfNoiseApp(
     AnimatedContent(
         targetState = screen,
         transitionSpec = {
+            val enterMs = if (tier == VisualTier.Lite) 150 else Motion.EnterMs
+            val stateMs = if (tier == VisualTier.Lite) 150 else Motion.StateMs
+            val exitMs = if (tier == VisualTier.Lite) 150 else Motion.ExitMs
             if (targetState is Screen.Editor) {
-                (slideInVertically(tween(Motion.EnterMs, easing = Motion.EaseOut)) { it / 16 } +
-                    fadeIn(tween(Motion.StateMs))) togetherWith
-                    fadeOut(tween(Motion.ExitMs))
+                (slideInVertically(tween(enterMs, easing = Motion.EaseOut)) { it / 16 } +
+                    fadeIn(tween(stateMs))) togetherWith
+                    fadeOut(tween(exitMs))
             } else {
-                fadeIn(tween(Motion.StateMs)) togetherWith
-                    (fadeOut(tween(Motion.ExitMs)) +
-                        slideOutVertically(tween(Motion.ExitMs, easing = Motion.EaseInOut)) { it / 20 })
+                fadeIn(tween(stateMs)) togetherWith
+                    (fadeOut(tween(exitMs)) +
+                        slideOutVertically(tween(exitMs, easing = Motion.EaseInOut)) { it / 20 })
             }
         },
         label = "screen",
@@ -139,6 +144,8 @@ fun ColorsOfNoiseApp(
                 deep = ui.params.deep,
                 scope = scope,
                 bands = bands,
+                visualTier = tier,
+                onVisualJank = { tierState.value = VisualTier.Lite },
                 onQuick = onQuick,
                 onPlaySound = onPlaySound,
                 onSoundMenu = { sheet = HomeSheet.Sound(it) },
@@ -176,6 +183,8 @@ fun ColorsOfNoiseApp(
                 starting = starting,
                 scope = scope,
                 bands = bands,
+                visualTier = tier,
+                onVisualJank = { tierState.value = VisualTier.Lite },
                 onDraftChanged = { draft ->
                     if (previewActive) onPreviewParams(draft)
                 },
