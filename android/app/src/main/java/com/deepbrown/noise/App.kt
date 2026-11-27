@@ -223,7 +223,7 @@ fun ColorsOfNoiseApp(
             NameSheet(
                 title = "Rename sound",
                 initial = current.sound.name,
-                placeholder = "Placeholder text",
+                placeholder = "Sound name",
                 confirmLabel = "Save changes",
                 onSave = { name ->
                     onRenameSound(current.sound, name)

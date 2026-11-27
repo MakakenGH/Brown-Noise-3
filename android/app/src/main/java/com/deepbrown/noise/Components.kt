@@ -1718,6 +1718,7 @@ fun ConfirmDialog(
 ) {
     var confirming by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     LaunchedEffect(confirming) {
         if (!confirming) return@LaunchedEffect
         delay(120)
@@ -1760,8 +1761,8 @@ fun ConfirmDialog(
                     Text(
                         text = message,
                         fontFamily = DmSans,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
                         color = OnSurfaceVariant,
                     )
                     Spacer(Modifier.height(22.dp))
@@ -1769,27 +1770,32 @@ fun ConfirmDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
-                                .floatingPanel(RoundedCornerShape(16.dp))
-                                .clickable { if (!confirming) onDismiss() },
+                                .heightIn(min = 48.dp)
+                                .pressable(scale = 0.97f) { if (!confirming) onDismiss() }
+                                .floatingPanel(RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("Cancel", fontFamily = DmSans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = OnSurface)
+                            Text("Cancel", fontFamily = DmSans, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = OnSurface)
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .heightIn(min = 48.dp)
+                                .pressable(scale = 0.97f) {
+                                    if (!confirming) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        confirming = true
+                                    }
+                                }
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (destructive) Danger else OnSurface)
-                                .clickable { if (!confirming) confirming = true },
+                                .background(if (destructive) Danger else OnSurface),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = confirmLabel,
                                 fontFamily = DmSans,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
+                                fontSize = 15.sp,
                                 color = if (destructive) DangerInk else Ink,
                             )
                         }

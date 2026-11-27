@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,18 +57,18 @@ private fun Sheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
-        containerColor = Bg,
-        scrimColor = Color.Black.copy(alpha = 0.52f),
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = Ground,
+        scrimColor = Color.Black.copy(alpha = 0.50f),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = { SheetHandle() },
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Bg, SheetGlow),
+                        colors = listOf(SurfaceHigh, Ground),
                     ),
                 ),
         ) {
@@ -96,7 +98,7 @@ fun SoundSettingsSheet(
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     SheetTitle(sound.name)
-                    SheetSubtitle("${sound.color.label} Noise")
+                    SheetSubtitle(noiseSubtitle(sound.color.label))
                 }
             }
             Spacer(Modifier.height(22.dp))
@@ -104,7 +106,7 @@ fun SoundSettingsSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .paperPanel(RoundedCornerShape(24.dp)),
+                    .paperPanel(RoundedCornerShape(20.dp)),
             ) {
                 ActionRow(
                     label = "Edit sound",
@@ -123,13 +125,13 @@ fun SoundSettingsSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.verticalGradient(
                             listOf(DangerPanelTop, DangerSurface),
                         ),
                     )
-                    .border(1.dp, Danger.copy(alpha = 0.30f), RoundedCornerShape(24.dp)),
+                    .border(1.dp, Danger.copy(alpha = 0.30f), RoundedCornerShape(20.dp)),
             ) {
                 ActionRow(
                     label = "Delete sound",
@@ -214,7 +216,7 @@ fun PlaybackSettingsSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .paperPanel(RoundedCornerShape(24.dp)),
+                    .paperPanel(RoundedCornerShape(20.dp)),
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -222,14 +224,14 @@ fun PlaybackSettingsSheet(
                             "Volume",
                             fontFamily = DmSans,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.5.sp,
+                            fontSize = 15.sp,
                             color = OnSurface,
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
                             "${(volume * 100).roundToInt()}%",
                             style = Numeric,
-                            fontSize = 13.sp,
+                            fontSize = 12.5.sp,
                             color = OnSurfaceVariant,
                         )
                     }
@@ -241,7 +243,7 @@ fun PlaybackSettingsSheet(
                         "Sleep timer",
                         fontFamily = DmSans,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp,
+                        fontSize = 15.sp,
                         color = OnSurface,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -258,21 +260,21 @@ fun PlaybackSettingsSheet(
                 "Fades",
                 fontFamily = DmSans,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.5.sp,
+                fontSize = 15.sp,
                 color = OnSurface,
             )
             Spacer(Modifier.height(8.dp))
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .paperPanel(RoundedCornerShape(24.dp)),
+                    .paperPanel(RoundedCornerShape(20.dp)),
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                     Text(
                         "Fade in",
                         fontFamily = DmSans,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp,
+                        fontSize = 15.sp,
                         color = OnSurface,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -288,7 +290,7 @@ fun PlaybackSettingsSheet(
                         "Sleep fade",
                         fontFamily = DmSans,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp,
+                        fontSize = 15.sp,
                         color = OnSurface,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -316,11 +318,11 @@ private fun ChoiceChipRow(
     ) {
         options.forEach { (value, label) ->
             val active = selected == value
-            val shape = RoundedCornerShape(12.dp)
+            val shape = RoundedCornerShape(14.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(38.dp)
+                    .height(44.dp)
                     .pressable(scale = 0.94f) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(value)
@@ -331,21 +333,22 @@ private fun ChoiceChipRow(
                                 .clip(shape)
                                 .background(
                                     Brush.verticalGradient(
-                                        listOf(lerp(OnSurface, Color.White, 0.12f), OnSurface),
+                                        listOf(lerp(OnSurface, Color.White, 0.10f), OnSurface),
                                     ),
                                 )
-                                .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
                         } else {
                             Modifier.paperChip(shape)
                         },
-                    ),
+                    )
+                    .semantics { this.selected = active },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
                     fontFamily = DmSans,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     color = if (active) Ink else OnSurfaceVariant,
                 )
             }
