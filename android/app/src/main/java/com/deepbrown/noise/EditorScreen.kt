@@ -91,12 +91,16 @@ fun EditorScreen(
     editing: Boolean,
     previewing: Boolean,
     showPreviewHint: Boolean,
+    timerEndWall: Long,
+    timerMin: Int,
+    starting: Boolean,
     scope: () -> FloatArray?,
     bands: () -> FloatArray?,
     onDraftChanged: (Draft) -> Unit,
     onBack: () -> Unit,
     onSave: (Draft) -> Unit,
     onTogglePreview: (Draft) -> Unit,
+    onOpenPlayback: () -> Unit,
 ) {
     var draft by remember(initial) { mutableStateOf(initial) }
     var showNameSheet by remember { mutableStateOf(false) }
@@ -105,6 +109,7 @@ fun EditorScreen(
     val tier = rememberVisualTier()
     val visuals = rememberAudioVisuals(scope, bands, previewing, tier)
     val wave = rememberCalmWave(scope, previewing, points = 30)
+    val timerRemaining = rememberTimerRemaining(timerEndWall)
     val accent by androidx.compose.animation.animateColorAsState(
         targetValue = draft.color.dot,
         animationSpec = tween(1_200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -247,27 +252,20 @@ fun EditorScreen(
             }
         }
 
-        PlayerCard(
+        PlayerBar(
             title = draft.name.ifBlank { "Untitled sound" },
-            subtitle = "${draft.color.label} Noise",
+            subtitle = noiseSubtitle(draft.color.label),
             accent = draft.color.dot,
             orbColor = soundOrbColor(draft.color.dot, draft.deep),
             playing = previewing,
+            starting = starting,
+            timerRemainingMs = timerRemaining,
+            timerTotalMs = timerMin * 60_000L,
+            statusText = if (previewing) "Previewing" else "Preview",
             visuals = visuals,
-            statusChip = {
-                PlayerChip(
-                    text = if (previewing) "Previewing" else "Preview",
-                    leading = {
-                        PlayPauseIcon(
-                            playing = previewing,
-                            tint = OnSurfaceVariant,
-                            size = 9.dp,
-                        )
-                    },
-                )
-            },
-            onOpen = { onTogglePreview(draft) },
+            onOpen = null,
             onToggle = { onTogglePreview(draft) },
+            onOpenTimer = onOpenPlayback,
             playDescription = "Play preview",
             pauseDescription = "Pause preview",
             modifier = Modifier

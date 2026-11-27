@@ -77,6 +77,8 @@ fun HomeScreen(
     onCreatePreset: (Preset) -> Unit,
     onSettings: () -> Unit,
     timerEndWall: Long,
+    timerMin: Int,
+    starting: Boolean,
     savedId: String?,
     showReorderHint: Boolean,
     onReorderHintSeen: () -> Unit,
@@ -105,21 +107,7 @@ fun HomeScreen(
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var draggedIndex by remember { mutableIntStateOf(-1) }
 
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(timerEndWall) {
-        now = System.currentTimeMillis()
-        while (timerEndWall > 0L && timerEndWall > now) {
-            delay(1_000)
-            now = System.currentTimeMillis()
-        }
-    }
-    val remaining = (timerEndWall - now).coerceAtLeast(0L)
-    val timerText = when {
-        timerEndWall == 0L -> null
-        remaining >= 60_000L -> "${ceil(remaining / 60_000.0).roundToInt()} min"
-        else -> "${(remaining / 1_000L).coerceAtLeast(1L)}s"
-    }
-    val timerLabel = timerText
+    val timerRemaining = rememberTimerRemaining(timerEndWall)
     val savedSound = sounds.firstOrNull { it.id == savedId }
 
     Box(Modifier.fillMaxSize().background(Bg)) {
@@ -326,26 +314,20 @@ fun HomeScreen(
             enter = fadeIn(tween(220)) + expandVertically(tween(280), expandFrom = Alignment.Bottom),
             exit = fadeOut(tween(140)) + shrinkVertically(tween(220), shrinkTowards = Alignment.Bottom),
         ) {
-            PlayerCard(
+            PlayerBar(
                 title = if (soundId == null) "Colors of Noise" else soundName,
-                subtitle = "${color.label} Noise",
+                subtitle = noiseSubtitle(color.label),
                 accent = color.dot,
                 orbColor = soundOrbColor(color.dot, deep),
                 playing = playing,
+                starting = starting,
+                timerRemainingMs = timerRemaining,
+                timerTotalMs = timerMin * 60_000L,
+                statusText = null,
                 visuals = visuals,
                 onOpen = onOpenNowPlaying,
                 onToggle = onToggleNowPlaying,
-                statusChip = if (timerLabel != null) {
-                    {
-                        PlayerChip(
-                            text = timerLabel,
-                            leading = { TimerGlyph(OnSurfaceVariant, 10.dp) },
-                            onClick = onSettings,
-                        )
-                    }
-                } else {
-                    null
-                },
+                onOpenTimer = onSettings,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

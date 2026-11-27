@@ -25,11 +25,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import java.util.UUID
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
     private var service: NoiseService? = null
     private val ui = mutableStateOf(UiState())
+    private val starting = mutableStateOf(false)
     private val sounds = mutableStateListOf<SavedSound>()
     private val showReorderHint = mutableStateOf(false)
     private var bound = false
@@ -39,14 +41,19 @@ class MainActivity : ComponentActivity() {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val s = (binder as? NoiseService.LocalBinder)?.service ?: return
             service = s
-            s.listener = { ui.value = it }
+            s.listener = { state ->
+                ui.value = state
+                if (state.playing || state.error != null) starting.value = false
+            }
             val snapshot = s.snapshot()
             ui.value = snapshot
+            if (snapshot.playing) starting.value = false
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             service?.listener = null
             service = null
+            starting.value = false
             ui.value = ui.value.copy(playing = false)
         }
 
@@ -75,8 +82,15 @@ class MainActivity : ComponentActivity() {
                             Toast.makeText(this@MainActivity, error, Toast.LENGTH_LONG).show()
                         }
                     }
+                    LaunchedEffect(starting.value) {
+                        if (starting.value) {
+                            delay(4_000)
+                            starting.value = false
+                        }
+                    }
                     ColorsOfNoiseApp(
                         ui = ui.value,
+                        starting = starting.value,
                         sounds = sounds.toList(),
                         onQuick = ::toggleQuick,
                         onPlaySound = ::toggleSound,
@@ -135,6 +149,7 @@ class MainActivity : ComponentActivity() {
     /* ------------------------------------------------------------------ */
 
     private fun startPlayback(params: Params, name: String, id: String?) {
+        if (!ui.value.playing) starting.value = true
         val intent = Intent(this, NoiseService::class.java)
             .setAction(NoiseService.ACTION_PLAY)
             .putExtra(NoiseService.EXTRA_DEEP, params.deep)
@@ -156,6 +171,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun pausePlayback() {
+        starting.value = false
         val s = service
         if (s != null) {
             s.pause()
@@ -194,6 +210,7 @@ class MainActivity : ComponentActivity() {
 
     private fun discardPreview() {
         if (ui.value.soundId != null) return
+        starting.value = false
         val s = service
         if (s != null) {
             s.stop()

@@ -53,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -346,6 +347,20 @@ fun rememberCalmWave(
 /* ---------------------------------------------------------------------- */
 /* Surfaces and controls                                                   */
 /* ---------------------------------------------------------------------- */
+
+/** Ticks once a second while a sleep timer is running, then stops. */
+@Composable
+fun rememberTimerRemaining(timerEndWall: Long): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timerEndWall) {
+        now = System.currentTimeMillis()
+        while (timerEndWall > 0L && timerEndWall > now) {
+            delay(1_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    return (timerEndWall - now).coerceAtLeast(0L)
+}
 
 @Composable
 fun ColorOrb(

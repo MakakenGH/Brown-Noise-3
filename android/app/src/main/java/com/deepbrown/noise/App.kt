@@ -29,6 +29,7 @@ private sealed interface HomeSheet {
 @Composable
 fun ColorsOfNoiseApp(
     ui: UiState,
+    starting: Boolean,
     sounds: List<SavedSound>,
     onQuick: (NoiseColor) -> Unit,
     onPlaySound: (SavedSound) -> Unit,
@@ -145,6 +146,8 @@ fun ColorsOfNoiseApp(
                 onCreatePreset = { preset -> openEditor(null, preset.toDraft()) },
                 onSettings = { sheet = HomeSheet.Playback },
                 timerEndWall = ui.timerEndWall,
+                timerMin = ui.timerMin,
+                starting = starting,
                 savedId = savedId,
                 showReorderHint = showReorderHint,
                 onReorderHintSeen = onReorderHintSeen,
@@ -160,6 +163,9 @@ fun ColorsOfNoiseApp(
                 editing = current.sound != null,
                 previewing = previewActive,
                 showPreviewHint = !previewHintSeen && !previewHintDismissed,
+                timerEndWall = ui.timerEndWall,
+                timerMin = ui.timerMin,
+                starting = starting,
                 scope = scope,
                 bands = bands,
                 onDraftChanged = { draft ->
@@ -185,6 +191,7 @@ fun ColorsOfNoiseApp(
                         previewTouched = true
                     }
                 },
+                onOpenPlayback = { sheet = HomeSheet.Playback },
             )
         }
         }
