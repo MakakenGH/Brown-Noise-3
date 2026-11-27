@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -55,7 +57,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-private val SoundCardStride = 64.dp // row height; the collection has no gaps
+private val SoundCardStride = 76.dp // row height; the collection has no gaps
 
 @Composable
 fun HomeScreen(
@@ -135,12 +137,12 @@ fun HomeScreen(
                     onSelect = onQuick,
                     activeColor = if (loaded) color else null,
                     playing = playing,
-                    modifier = Modifier.padding(bottom = 12.dp),
+                    modifier = Modifier.padding(bottom = 14.dp),
                 )
                 SoundsHeader(
                     count = 0,
                     onAdd = onCreate,
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.padding(bottom = 10.dp),
                 )
                 EmptySounds(
                     onCreate = onCreate,
@@ -149,7 +151,7 @@ fun HomeScreen(
                         .weight(1f)
                         .fillMaxWidth(),
                 )
-                Spacer(Modifier.height(if (loaded) 92.dp else 4.dp))
+                Spacer(Modifier.height(if (loaded) 112.dp else 4.dp))
             }
         } else {
             LazyColumn(
@@ -162,7 +164,7 @@ fun HomeScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = 4.dp,
-                    bottom = if (loaded) 112.dp else 24.dp,
+                    bottom = if (loaded) 120.dp else 24.dp,
                 ),
                 verticalArrangement = Arrangement.Top,
             ) {
@@ -178,25 +180,31 @@ fun HomeScreen(
                         onSelect = onQuick,
                         activeColor = if (loaded) color else null,
                         playing = playing,
-                        modifier = Modifier.padding(bottom = 12.dp),
+                        modifier = Modifier.padding(bottom = 14.dp),
                     )
                 }
                 item {
                     SoundsHeader(
                         count = sounds.size,
                         onAdd = onCreate,
-                        modifier = Modifier.padding(bottom = 8.dp),
+                        modifier = Modifier.padding(bottom = 10.dp),
                     )
                 }
                 if (showReorderHint && sounds.size > 1) {
                     item {
-                        Text(
-                            text = "Hold and drag to reorder",
-                            modifier = Modifier.padding(start = 2.dp, bottom = 6.dp),
-                            fontFamily = DmSans,
-                            fontSize = 11.5.sp,
-                            color = LabelMuted,
-                        )
+                        Row(
+                            modifier = Modifier.padding(start = 2.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            DragGlyph(tint = LabelMuted, size = 14.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Hold a sound to move it",
+                                fontFamily = DmSans,
+                                fontSize = 12.5.sp,
+                                color = LabelMuted,
+                            )
+                        }
                     }
                 }
                 itemsIndexed(sounds, key = { _, sound -> sound.id }) { index, sound ->
@@ -338,7 +346,7 @@ fun HomeScreen(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = if (loaded) 96.dp else 16.dp),
+                .padding(bottom = if (loaded) 120.dp else 16.dp),
             enter = fadeIn(tween(160)) + slideInVertically(tween(220, easing = Motion.EaseOut)) { it / 3 },
             exit = fadeOut(tween(160)) + slideOutVertically(tween(180)) { it / 4 },
         ) {

@@ -615,7 +615,7 @@ fun ColorSelector(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(94.dp),
+            .height(84.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -630,18 +630,19 @@ fun ColorSelector(
                     label = "orb label",
                 )
                 val orbSize by animateFloatAsState(
-                    targetValue = if (active) 40f else 34f,
+                    targetValue = if (active) 44f else 34f,
                     animationSpec = tween(320, easing = Motion.EaseOut),
                     label = "orb size",
                 )
                 val shadowAlpha by animateFloatAsState(
-                    targetValue = if (activeColor == color) {
-                        if (playing) 0.55f else 0.30f
-                    } else {
-                        0f
+                    targetValue = when {
+                        active && playing -> 0.28f
+                        active -> 0.18f
+                        activeColor == color -> 0.12f
+                        else -> 0f
                     },
                     animationSpec = tween(500, easing = Motion.EaseOut),
-                    label = "orb shadow",
+                    label = "orb pool",
                 )
                 Column(
                     modifier = Modifier
@@ -651,9 +652,10 @@ fun ColorSelector(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(color)
                         }
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (active) color.dot.copy(alpha = 0.08f) else Color.Transparent)
                         .semantics {
-                            contentDescription = "${color.label} Noise"
+                            contentDescription = "${color.label} noise"
                             this.selected = active
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -692,7 +694,7 @@ fun ColorSelector(
                         text = color.label,
                         fontFamily = DmSans,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         color = labelColor,
                     )
                 }
@@ -1017,6 +1019,25 @@ fun TuneGlyph(tint: Color, size: Dp) {
 }
 
 @Composable
+fun DragGlyph(tint: Color, size: Dp) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = 1.3.dp.toPx()
+        for (row in 0..2) {
+            val y = h * (0.28f + row * 0.22f)
+            drawLine(
+                color = tint,
+                start = Offset(w * 0.14f, y),
+                end = Offset(w * 0.86f, y),
+                strokeWidth = stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
 fun HomeHeader(
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1028,15 +1049,15 @@ fun HomeHeader(
         Text(
             text = "Colors of Noise",
             fontFamily = FrauncesDisplay,
-            fontSize = 26.sp,
-            lineHeight = 30.sp,
+            fontSize = 28.sp,
+            lineHeight = 34.sp,
             letterSpacing = (-0.4).sp,
             color = OnSurface,
         )
         Spacer(Modifier.weight(1f))
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .pressable(scale = 0.90f, onClick = onSettings)
                 .paperChip(CircleShape)
@@ -1049,18 +1070,19 @@ fun HomeHeader(
 }
 
 @Composable
-fun SectionHeader(title: String, trailing: String? = null) {    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+fun SectionHeader(title: String, trailing: String? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = title,
             fontFamily = Fraunces,
-            fontSize = 20.sp,
-            lineHeight = 26.sp,
+            fontSize = 22.sp,
+            lineHeight = 28.sp,
             letterSpacing = (-0.2).sp,
             color = OnSurface,
         )
         if (trailing != null) {
             Spacer(Modifier.weight(1f))
-            Text(trailing, style = Numeric, fontSize = 11.5.sp, color = LabelMuted)
+            Text(trailing, style = Numeric, fontSize = 12.5.sp, color = LabelMuted)
         }
     }
 }
@@ -1075,24 +1097,24 @@ fun SoundsHeader(
         Text(
             text = "My sounds",
             fontFamily = Fraunces,
-            fontSize = 19.sp,
-            lineHeight = 24.sp,
+            fontSize = 22.sp,
+            lineHeight = 28.sp,
             letterSpacing = (-0.2).sp,
             color = OnSurface,
         )
         Spacer(Modifier.weight(1f))
         if (count > 0) {
             Text(
-                text = count.toString().padStart(2, '0'),
+                text = formatSoundCount(count),
                 style = Numeric,
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 color = LabelMuted,
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
         }
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .pressable(scale = 0.86f, onClick = onAdd)
                 .semantics { contentDescription = "Create sound" },
@@ -1102,7 +1124,7 @@ fun SoundsHeader(
                 Icons.Default.Add,
                 contentDescription = null,
                 tint = OnSurfaceVariant,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -1123,7 +1145,7 @@ fun SoundRow(
     modifier: Modifier = Modifier,
 ) {
     val orbColor = soundOrbColor(sound.color.dot, sound.deep)
-    val dot by animateFloatAsState(if (playing && active) 1f else 0.45f, tween(400), label = "status")
+    val haptics = LocalHapticFeedback.current
     val moveActions = buildList {
         onMoveUp?.let { move ->
             add(CustomAccessibilityAction("Move up") { move(); true })
@@ -1135,13 +1157,13 @@ fun SoundRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 76.dp)
             .paperRow(shape, accent = if (active) orbColor else null)
             .drawWithContent {
                 drawContent()
                 val stroke = 1.dp.toPx()
                 val inset = stroke / 2f
-                val rim = Color.White.copy(alpha = 0.13f)
+                val rim = Hairline
                 val radius = 22.dp.toPx()
                 drawLine(rim, Offset(inset, 0f), Offset(inset, size.height), stroke)
                 drawLine(rim, Offset(size.width - inset, 0f), Offset(size.width - inset, size.height), stroke)
@@ -1189,47 +1211,49 @@ fun SoundRow(
                 }
                 if (!last) {
                     drawLine(
-                        Color.White.copy(alpha = 0.075f),
+                        Hairline,
                         Offset(48.dp.toPx(), size.height - inset),
                         Offset(size.width - 12.dp.toPx(), size.height - inset),
                         stroke,
                     )
                 }
             }
-            .pressable(scale = 0.998f, onClick = onPlay)
+            .pressable(scale = 0.998f) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onPlay()
+            }
             .semantics {
                 this.selected = active
                 if (moveActions.isNotEmpty()) customActions = moveActions
             }
-            .padding(start = 14.dp, end = 6.dp),
+            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ColorOrb(orbColor, 29.dp)
+        ColorOrb(orbColor, 32.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = sound.name,
                 fontFamily = DmSans,
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.5.sp,
+                fontSize = 15.5.sp,
                 color = OnSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (active) {
-                    Box(
-                        Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(orbColor.copy(alpha = dot)),
+                    PlayPauseIcon(
+                        playing = playing,
+                        tint = orbColor,
+                        size = 10.dp,
                     )
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
-                    text = "${sound.color.label} Noise",
+                    text = noiseSubtitle(sound.color.label),
                     fontFamily = DmSans,
-                    fontSize = 11.5.sp,
+                    fontSize = 13.sp,
                     color = OnSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1238,7 +1262,7 @@ fun SoundRow(
         }
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .pressable(scale = 0.86f, onClick = onMenu),
             contentAlignment = Alignment.Center,
@@ -1247,7 +1271,7 @@ fun SoundRow(
                 Icons.Default.MoreVert,
                 contentDescription = "${sound.name} options",
                 tint = OnSurfaceVariant,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -1257,25 +1281,25 @@ fun SoundRow(
 fun SavedToast(name: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
-            .height(32.dp)
+            .heightIn(min = 36.dp)
             .floatingFill(RoundedCornerShape(16.dp))
-            .border(1.dp, Brass.copy(alpha = 0.26f), RoundedCornerShape(16.dp))
+            .border(1.dp, Brass.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
             .semantics { liveRegion = LiveRegionMode.Polite }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             Icons.Default.Check,
             contentDescription = null,
             tint = Brass,
-            modifier = Modifier.size(12.dp),
+            modifier = Modifier.size(14.dp),
         )
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             text = "Saved",
             fontFamily = DmSans,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp,
+            fontSize = 12.5.sp,
             color = Brass,
         )
         if (name.isNotBlank()) {
@@ -1283,7 +1307,7 @@ fun SavedToast(name: String, modifier: Modifier = Modifier) {
             Text(
                 text = "· $name",
                 fontFamily = DmSans,
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 color = OnSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1563,6 +1587,7 @@ fun EmptySounds(
     onPreset: (Preset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .fillMaxWidth(),
@@ -1571,7 +1596,7 @@ fun EmptySounds(
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(NeutralAura.copy(alpha = 0.15f), Color.Transparent),
+                    listOf(NeutralAura.copy(alpha = 0.14f), Color.Transparent),
                     center = Offset(size.width * 0.5f, size.height * 0.46f),
                     radius = size.minDimension * 0.66f,
                 ),
@@ -1581,56 +1606,56 @@ fun EmptySounds(
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 52.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 44.dp),
         ) {
             Text(
                 text = "Nothing saved yet",
                 fontFamily = Fraunces,
-                fontSize = 23.sp,
-                lineHeight = 28.sp,
+                fontSize = 26.sp,
+                lineHeight = 32.sp,
                 letterSpacing = (-0.3).sp,
                 color = OnSurface,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = "Pick a color to start listening, or shape a sound from a preset.",
                 fontFamily = DmSans,
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
                 color = OnSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 280.dp),
+                modifier = Modifier.widthIn(max = 300.dp),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier
-                    .height(44.dp)
+                    .heightIn(min = 48.dp)
                     .pressable(scale = 0.97f, onClick = onCreate)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFFFFF8EA), Color(0xFFE0D4C2)),
+                            listOf(lerp(OnSurface, Color.White, 0.08f), OnSurface),
                         ),
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-                    .padding(horizontal = 18.dp),
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlayPauseIcon(playing = false, tint = Ink, size = 12.dp)
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Create a sound",
                     fontFamily = DmSans,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp,
+                    fontSize = 14.sp,
                     color = Ink,
                 )
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp),
+                    .height(108.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(Modifier.fillMaxSize()) {
@@ -1656,23 +1681,26 @@ fun EmptySounds(
                     Presets.take(3).forEach { preset ->
                         Row(
                             modifier = Modifier
-                                .height(28.dp)
-                                .pressable(scale = 0.95f) { onPreset(preset) }
-                                .paperChip(RoundedCornerShape(14.dp))
-                                .padding(horizontal = 9.dp),
+                                .heightIn(min = 44.dp)
+                                .pressable(scale = 0.95f) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onPreset(preset)
+                                }
+                                .paperChip(RoundedCornerShape(22.dp))
+                                .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
                                 Modifier
-                                    .size(5.dp)
+                                    .size(7.dp)
                                     .clip(CircleShape)
                                     .background(preset.color.dot),
                             )
-                            Spacer(Modifier.width(5.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text(
                                 text = preset.name,
                                 fontFamily = DmSans,
-                                fontSize = 10.5.sp,
+                                fontSize = 12.5.sp,
                                 color = OnSurfaceVariant,
                             )
                         }
@@ -1686,8 +1714,8 @@ fun EmptySounds(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 18.dp),
             fontFamily = DmSans,
-            fontSize = 10.sp,
-            color = OnSurface.copy(alpha = 0.32f),
+            fontSize = 12.sp,
+            color = OnSurface.copy(alpha = 0.50f),
         )
     }
 }
