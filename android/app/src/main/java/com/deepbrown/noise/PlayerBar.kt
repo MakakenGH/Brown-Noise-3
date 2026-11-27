@@ -1,6 +1,7 @@
 package com.deepbrown.noise
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -68,6 +69,16 @@ fun PlayerBar(
 ) {
     val haptics = LocalHapticFeedback.current
     val shape = RoundedCornerShape(20.dp)
+    val cardAccent by animateColorAsState(
+        targetValue = accent,
+        animationSpec = tween(500, easing = Motion.EaseOut),
+        label = "player accent",
+    )
+    val animatedOrb by animateColorAsState(
+        targetValue = orbColor,
+        animationSpec = tween(500, easing = Motion.EaseOut),
+        label = "player orb",
+    )
     val readout = if (starting) "Starting…" else playerReadout(timerRemainingMs, statusText)
     val ringProgress by animateFloatAsState(
         targetValue = timerProgress(timerRemainingMs, timerTotalMs),
@@ -80,8 +91,8 @@ fun PlayerBar(
             .fillMaxWidth()
             .heightIn(min = 88.dp)
             .shadow(10.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-            .floatingFill(shape, accent)
-            .border(1.dp, accent.copy(alpha = 0.26f), shape)
+            .floatingFill(shape, cardAccent)
+            .border(1.dp, cardAccent.copy(alpha = 0.26f), shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -111,7 +122,7 @@ fun PlayerBar(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    accent.copy(alpha = 0.24f + level * 0.05f),
+                                    cardAccent.copy(alpha = 0.24f + level * 0.05f),
                                     Color.Transparent,
                                 ),
                                 center = center,
@@ -122,7 +133,7 @@ fun PlayerBar(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                ColorOrb(color = orbColor, size = 42.dp)
+                ColorOrb(color = animatedOrb, size = 42.dp)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -206,7 +217,7 @@ fun PlayerBar(
                     .clip(CircleShape)
                     .background(
                         Brush.linearGradient(
-                            listOf(accent.copy(alpha = 0.98f), accent),
+                            listOf(cardAccent.copy(alpha = 0.98f), cardAccent),
                         ),
                     )
                     .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)

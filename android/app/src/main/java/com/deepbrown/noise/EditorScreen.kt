@@ -102,13 +102,20 @@ fun EditorScreen(
     var showNameSheet by remember { mutableStateOf(false) }
     var showDiscard by remember { mutableStateOf(false) }
     var group by remember { mutableStateOf(EditorGroup.Body) }
-    val tier = rememberVisualTier()
-    val visuals = rememberAudioVisuals(scope, bands, previewing, tier)
+    val tierState = rememberVisualTier()
+    val tier by tierState
+    val visuals = rememberAudioVisuals(
+        scope = scope,
+        bands = bands,
+        playing = previewing,
+        tier = tier,
+        onJank = { tierState.value = VisualTier.Lite },
+    )
     val wave = rememberCalmWave(scope, previewing, points = 30)
     val timerRemaining = rememberTimerRemaining(timerEndWall)
     val accent by androidx.compose.animation.animateColorAsState(
         targetValue = draft.color.dot,
-        animationSpec = tween(1_200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        animationSpec = tween(500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "editor accent",
     )
 
@@ -126,8 +133,8 @@ fun EditorScreen(
     Box(Modifier.fillMaxSize().background(Bg)) {
         LivingAura(
             color = accent,
-            visuals = visuals,
             tier = tier,
+            playing = previewing,
             modifier = Modifier.fillMaxSize(),
         )
 

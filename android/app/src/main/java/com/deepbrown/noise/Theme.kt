@@ -96,7 +96,6 @@ object Motion {
     const val ExitMs = 200
     const val BloomMs = 700
     const val BreathSeconds = 8f
-    const val AmbientSeconds = 18f // kept until the aura rewrite in Task 7
 
     val EaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val EaseInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)

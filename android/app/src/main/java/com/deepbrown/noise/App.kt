@@ -116,11 +116,13 @@ fun ColorsOfNoiseApp(
         targetState = screen,
         transitionSpec = {
             if (targetState is Screen.Editor) {
-                (slideInVertically(tween(260)) { it / 8 } + fadeIn(tween(220))) togetherWith
-                    fadeOut(tween(140))
+                (slideInVertically(tween(Motion.EnterMs, easing = Motion.EaseOut)) { it / 16 } +
+                    fadeIn(tween(Motion.StateMs))) togetherWith
+                    fadeOut(tween(Motion.ExitMs))
             } else {
-                fadeIn(tween(220)) togetherWith
-                    (fadeOut(tween(160)) + slideOutVertically(tween(240)) { it / 10 })
+                fadeIn(tween(Motion.StateMs)) togetherWith
+                    (fadeOut(tween(Motion.ExitMs)) +
+                        slideOutVertically(tween(Motion.ExitMs, easing = Motion.EaseInOut)) { it / 20 })
             }
         },
         label = "screen",

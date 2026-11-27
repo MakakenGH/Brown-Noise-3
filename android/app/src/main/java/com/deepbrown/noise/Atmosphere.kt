@@ -1,44 +1,62 @@
 package com.deepbrown.noise
 
-import android.app.ActivityManager
 import android.animation.ValueAnimator
+import android.app.ActivityManager
 import android.content.Context
 import android.os.PowerManager
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.isActive
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Effects are chosen from the device and the system's motion preference. */
 enum class VisualTier { Full, Lite }
 
+internal fun chooseVisualTier(
+    isLowRam: Boolean,
+    powerSave: Boolean,
+    animatorsEnabled: Boolean,
+): VisualTier = if (isLowRam || powerSave || !animatorsEnabled) VisualTier.Lite else VisualTier.Full
+
+internal fun shouldDowngradeVisuals(
+    totalFrameNanos: Long,
+    frames: Int,
+    thresholdNanos: Long = 28_000_000L,
+): Boolean = frames > 0 && totalFrameNanos / frames > thresholdNanos
+
 @Composable
-fun rememberVisualTier(): VisualTier {
+fun rememberVisualTier(): MutableState<VisualTier> {
     val context = LocalContext.current
     return remember(context) {
         val activity = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (activity.isLowRamDevice || power.isPowerSaveMode || !ValueAnimator.areAnimatorsEnabled()) {
-            VisualTier.Lite
-        } else {
-            VisualTier.Full
-        }
+        mutableStateOf(
+            chooseVisualTier(
+                isLowRam = activity.isLowRamDevice,
+                powerSave = power.isPowerSaveMode,
+                animatorsEnabled = ValueAnimator.areAnimatorsEnabled(),
+            ),
+        )
     }
 }
 
@@ -55,6 +73,7 @@ data class AudioVisuals(
 /**
  * Samples the existing scope and the new spectral bands at 20 or 30 fps.
  * Only a small snapshot is published; the audio thread never waits for Compose.
+ * In Full, a slow window of raw frame times can ask the screen to drop to Lite.
  */
 @Composable
 fun rememberAudioVisuals(
@@ -62,10 +81,12 @@ fun rememberAudioVisuals(
     bands: () -> FloatArray?,
     playing: Boolean,
     tier: VisualTier,
+    onJank: () -> Unit = {},
 ): State<AudioVisuals> {
     val visuals = remember { mutableStateOf(AudioVisuals()) }
     val currentScope by rememberUpdatedState(scope)
     val currentBands by rememberUpdatedState(bands)
+    val currentOnJank by rememberUpdatedState(onJank)
     val frameBudget = if (tier == VisualTier.Lite) 50_000_000L else 33_000_000L
 
     LaunchedEffect(playing, tier) {
@@ -74,6 +95,9 @@ fun rememberAudioVisuals(
             return@LaunchedEffect
         }
         var last = 0L
+        var lastFrame = 0L
+        var frameTotal = 0L
+        var frameCount = 0
         var phase = visuals.value.phase
         var level = visuals.value.level
         var sub = visuals.value.sub
@@ -82,6 +106,22 @@ fun rememberAudioVisuals(
         var air = visuals.value.air
         while (isActive) {
             withFrameNanos { now ->
+                if (tier == VisualTier.Full && lastFrame != 0L) {
+                    val frameDt = now - lastFrame
+                    if (frameDt in 1..200_000_000L) {
+                        frameTotal += frameDt
+                        frameCount++
+                        if (frameCount >= 60) {
+                            if (shouldDowngradeVisuals(frameTotal, frameCount)) currentOnJank()
+                            frameTotal = 0L
+                            frameCount = 0
+                        }
+                    } else {
+                        frameTotal = 0L
+                        frameCount = 0
+                    }
+                }
+                lastFrame = now
                 if (now - last < frameBudget) return@withFrameNanos
                 val dt = if (last == 0L) 0f else (now - last) / 1_000_000_000f
                 last = now
@@ -109,7 +149,7 @@ fun rememberAudioVisuals(
                     air = approach(air, level * 0.32f, 0.36f, 0.10f)
                 }
 
-                phase = (phase + dt / Motion.AmbientSeconds) % 1f
+                phase = (phase + dt / Motion.BreathSeconds) % 1f
                 visuals.value = AudioVisuals(level, sub, low, mid, air, phase)
             }
         }
@@ -120,54 +160,41 @@ fun rememberAudioVisuals(
 private fun approach(value: Float, target: Float, attack: Float, release: Float): Float =
     value + (target - value) * if (target > value) attack else release
 
-/** The room light behind the app. Two fields plus a low pool behind the dock. */
-fun DrawScope.drawLivingAura(
-    color: Color,
-    visuals: AudioVisuals,
-    tier: VisualTier,
-) {
+/** The room light behind the app. Static, cheap, and drawn once per colour. */
+fun DrawScope.drawLivingLight(color: Color, tier: VisualTier) {
     val w = size.width
     val h = size.height
-    val phase = visuals.phase * 2.0 * PI
-    val drift = sin(phase).toFloat()
-    val drift2 = sin(phase + 1.7).toFloat()
-    val energy = visuals.level.coerceIn(0f, 1f)
-
-    val primaryRadius = h * (0.90f + visuals.low * 0.16f)
-    val primaryX = w * (0.30f + drift * 0.022f)
-    val primaryY = h * (0.83f + drift2 * 0.015f)
+    val primaryRadius = h * 0.92f
     drawCircle(
         brush = Brush.radialGradient(
-            0f to color.copy(alpha = 0.26f + visuals.low * 0.16f),
-            0.44f to color.copy(alpha = 0.09f + visuals.low * 0.055f),
+            0f to color.copy(alpha = 0.18f),
+            0.44f to color.copy(alpha = 0.06f),
             1f to Color.Transparent,
-            center = Offset(primaryX, primaryY),
+            center = Offset(w * 0.30f, h * 0.83f),
             radius = primaryRadius,
         ),
-        center = Offset(primaryX, primaryY),
+        center = Offset(w * 0.30f, h * 0.83f),
         radius = primaryRadius,
     )
 
     if (tier == VisualTier.Full) {
-        val secondaryRadius = h * (0.55f + visuals.air * 0.12f)
-        val secondaryX = w * (0.83f - drift * 0.02f)
-        val secondaryY = h * (0.20f + drift2 * 0.015f)
+        val secondaryRadius = h * 0.56f
         drawCircle(
             brush = Brush.radialGradient(
-                0f to color.copy(alpha = 0.10f + visuals.air * 0.10f),
+                0f to color.copy(alpha = 0.07f),
                 1f to Color.Transparent,
-                center = Offset(secondaryX, secondaryY),
+                center = Offset(w * 0.83f, h * 0.20f),
                 radius = secondaryRadius,
             ),
-            center = Offset(secondaryX, secondaryY),
+            center = Offset(w * 0.83f, h * 0.20f),
             radius = secondaryRadius,
         )
     }
 
-    val poolRadius = w * (0.72f + energy * 0.10f)
+    val poolRadius = w * 0.72f
     drawCircle(
         brush = Brush.radialGradient(
-            0f to color.copy(alpha = 0.14f + energy * 0.10f),
+            0f to color.copy(alpha = 0.10f),
             1f to Color.Transparent,
             center = Offset(w * 0.18f, h * 0.97f),
             radius = poolRadius,
@@ -181,11 +208,35 @@ fun DrawScope.drawLivingAura(
 @Composable
 fun LivingAura(
     color: Color,
-    visuals: State<AudioVisuals>,
     tier: VisualTier,
+    playing: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    androidx.compose.foundation.Canvas(modifier.fillMaxSize()) {
-        drawLivingAura(color, visuals.value, tier)
+    if (playing && tier == VisualTier.Full) {
+        val transition = rememberInfiniteTransition(label = "aura breath")
+        val breath by transition.animateFloat(
+            initialValue = 0.97f,
+            targetValue = 1.03f,
+            animationSpec = infiniteRepeatable(
+                animation = tween((Motion.BreathSeconds * 1000).toInt(), easing = Motion.EaseInOut),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "aura breath value",
+        )
+        androidx.compose.foundation.Canvas(
+            modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = breath
+                    scaleY = breath
+                    alpha = 0.94f + (breath - 0.97f) * 0.35f
+                },
+        ) {
+            drawLivingLight(color, tier)
+        }
+    } else {
+        androidx.compose.foundation.Canvas(modifier.fillMaxSize()) {
+            drawLivingLight(color, tier)
+        }
     }
 }

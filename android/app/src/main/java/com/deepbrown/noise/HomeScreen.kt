@@ -91,11 +91,18 @@ fun HomeScreen(
     val auraColor = if (loaded) color.dot else NeutralAura
     val animatedAura by androidx.compose.animation.animateColorAsState(
         targetValue = auraColor,
-        animationSpec = tween(1_200, easing = Motion.EaseOut),
+        animationSpec = tween(500, easing = Motion.EaseOut),
         label = "home aura",
     )
-    val tier = rememberVisualTier()
-    val visuals = rememberAudioVisuals(scope, bands, playing, tier)
+    val tierState = rememberVisualTier()
+    val tier by tierState
+    val visuals = rememberAudioVisuals(
+        scope = scope,
+        bands = bands,
+        playing = playing,
+        tier = tier,
+        onJank = { tierState.value = VisualTier.Lite },
+    )
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -115,8 +122,8 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize().background(Bg)) {
         LivingAura(
             color = animatedAura,
-            visuals = visuals,
             tier = tier,
+            playing = playing,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -319,8 +326,10 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 6.dp),
-            enter = fadeIn(tween(220)) + expandVertically(tween(280), expandFrom = Alignment.Bottom),
-            exit = fadeOut(tween(140)) + shrinkVertically(tween(220), shrinkTowards = Alignment.Bottom),
+            enter = fadeIn(tween(if (tier == VisualTier.Lite) 150 else 220)) +
+                slideInVertically(tween(if (tier == VisualTier.Lite) 150 else 260, easing = Motion.EaseOut)) { it / 7 },
+            exit = fadeOut(tween(if (tier == VisualTier.Lite) 150 else 180)) +
+                slideOutVertically(tween(if (tier == VisualTier.Lite) 150 else 200)) { it / 9 },
         ) {
             PlayerBar(
                 title = if (soundId == null) "Colors of Noise" else soundName,
@@ -347,8 +356,10 @@ fun HomeScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = if (loaded) 120.dp else 16.dp),
-            enter = fadeIn(tween(160)) + slideInVertically(tween(220, easing = Motion.EaseOut)) { it / 3 },
-            exit = fadeOut(tween(160)) + slideOutVertically(tween(180)) { it / 4 },
+            enter = fadeIn(tween(if (tier == VisualTier.Lite) 150 else 220)) +
+                slideInVertically(tween(if (tier == VisualTier.Lite) 150 else 220, easing = Motion.EaseOut)) { it / 3 },
+            exit = fadeOut(tween(if (tier == VisualTier.Lite) 150 else 160)) +
+                slideOutVertically(tween(if (tier == VisualTier.Lite) 150 else 180)) { it / 4 },
         ) {
             SavedToast(name = savedSound?.name.orEmpty())
         }
