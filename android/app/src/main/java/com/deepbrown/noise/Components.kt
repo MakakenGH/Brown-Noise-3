@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -714,7 +715,7 @@ fun CompactColorSelector(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp),
+            .height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NoiseColor.entries.forEach { color ->
@@ -728,21 +729,21 @@ fun CompactColorSelector(
                         onSelect(color)
                     }
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (active) OnSurface.copy(alpha = 0.055f) else Color.Transparent)
+                    .background(if (active) SurfaceHigher else Color.Transparent)
                     .semantics {
-                        contentDescription = "${color.label} Noise"
+                        contentDescription = "${color.label} noise"
                         this.selected = active
                     },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ColorOrb(color.dot, 18.dp)
-                Spacer(Modifier.width(5.dp))
+                ColorOrb(color.dot, 20.dp)
+                Spacer(Modifier.width(6.dp))
                 Text(
                     text = color.label,
                     fontFamily = DmSans,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    fontSize = 10.5.sp,
+                    fontSize = 12.5.sp,
                     color = if (active) OnSurface else OnSurfaceVariant,
                 )
             }
@@ -755,17 +756,17 @@ fun SliderTrack(
     value: Float,
     onChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color = OnSurface,
+    accent: Color = Brass,
     haptics: Boolean = true,
     contentDescription: String? = null,
 ) {
     val currentOnChange by rememberUpdatedState(onChange)
     val feedback = LocalHapticFeedback.current
-    var lastStep by remember { mutableStateOf((value * 10).roundToInt()) }
+    var lastStep by remember { mutableStateOf((value * 5).roundToInt()) }
     Box(
         modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(44.dp)
             .pointerInput(accent) {
                 detectTapGestures { offset ->
                     val next = (offset.x / size.width).coerceIn(0f, 1f)
@@ -776,7 +777,7 @@ fun SliderTrack(
                 detectHorizontalDragGestures { change, _ ->
                     change.consume()
                     val next = (change.position.x / size.width).coerceIn(0f, 1f)
-                    val step = (next * 10).roundToInt()
+                    val step = (next * 5).roundToInt()
                     if (haptics && step != lastStep) {
                         lastStep = step
                         feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -798,49 +799,26 @@ fun SliderTrack(
             val h = size.height
             val cy = h / 2f
             val thumbCenter = (value * w).coerceIn(3.dp.toPx(), w - 3.dp.toPx())
-            val lineH = 4.dp.toPx()
+            val lineH = 6.dp.toPx()
 
-            // A solid recess gives the scale a stable field on a glass card.
-            val recessH = 6.dp.toPx()
+            // A solid recess gives the scale a stable field on a paper card.
             drawRoundRect(
                 color = ControlRecess,
-                topLeft = Offset(0f, cy - recessH / 2f),
-                size = Size(w, recessH),
-                cornerRadius = CornerRadius(recessH / 2f),
+                topLeft = Offset(0f, cy - lineH / 2f),
+                size = Size(w, lineH),
+                cornerRadius = CornerRadius(lineH / 2f),
             )
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.06f),
-                topLeft = Offset(0f, cy - recessH / 2f),
-                size = Size(w, recessH),
-                cornerRadius = CornerRadius(recessH / 2f),
+                color = Color.White.copy(alpha = 0.05f),
+                topLeft = Offset(0f, cy - lineH / 2f),
+                size = Size(w, lineH),
+                cornerRadius = CornerRadius(lineH / 2f),
                 style = Stroke(1.dp.toPx()),
             )
 
-            // Quarter markers at 25 / 50 / 75%, with four subdots per quarter.
-            val smallDot = 1.35.dp.toPx()
-            val majorDot = 2.0.dp.toPx()
-            val quarter = w / 4f
-            for (section in 0 until 4) {
-                val start = quarter * section
-                for (i in 1..4) {
-                    drawCircle(
-                        color = ControlDot,
-                        radius = smallDot,
-                        center = Offset(start + quarter * (i / 5f), cy),
-                    )
-                }
-                if (section < 3) {
-                    drawCircle(
-                        color = ControlDotMajor,
-                        radius = majorDot,
-                        center = Offset(start + quarter, cy),
-                    )
-                }
-            }
-
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(lerp(accent, Color.White, 0.22f), accent),
+                    colors = listOf(lerp(accent, Color.White, 0.18f), accent),
                     startY = cy - lineH / 2f,
                     endY = cy + lineH / 2f,
                 ),
@@ -851,24 +829,24 @@ fun SliderTrack(
 
             drawRoundRect(
                 color = Color.Black.copy(alpha = 0.35f),
-                topLeft = Offset(thumbCenter - 4.dp.toPx(), cy - 11.dp.toPx()),
-                size = Size(8.dp.toPx(), 22.dp.toPx()),
-                cornerRadius = CornerRadius(4.dp.toPx()),
+                topLeft = Offset(thumbCenter - 4.5.dp.toPx(), cy - 13.dp.toPx()),
+                size = Size(9.dp.toPx(), 26.dp.toPx()),
+                cornerRadius = CornerRadius(4.5.dp.toPx()),
             )
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(Color(0xFFFFF8EE), Color(0xFFD8D0C2), Color(0xFF9A9183)),
-                    startY = cy - 10.dp.toPx(),
-                    endY = cy + 10.dp.toPx(),
+                    startY = cy - 12.dp.toPx(),
+                    endY = cy + 12.dp.toPx(),
                 ),
-                topLeft = Offset(thumbCenter - 3.dp.toPx(), cy - 10.dp.toPx()),
-                size = Size(6.dp.toPx(), 20.dp.toPx()),
-                cornerRadius = CornerRadius(3.dp.toPx()),
+                topLeft = Offset(thumbCenter - 4.dp.toPx(), cy - 12.dp.toPx()),
+                size = Size(8.dp.toPx(), 24.dp.toPx()),
+                cornerRadius = CornerRadius(4.dp.toPx()),
             )
             drawCircle(
                 color = Color.White.copy(alpha = 0.55f),
                 radius = 1.dp.toPx(),
-                center = Offset(thumbCenter, cy - 6.dp.toPx()),
+                center = Offset(thumbCenter, cy - 7.dp.toPx()),
             )
         }
     }
@@ -880,7 +858,7 @@ fun ParameterCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .paperPanel(RoundedCornerShape(24.dp)),
+            .paperPanel(RoundedCornerShape(20.dp)),
         content = content,
     )
 }
@@ -896,44 +874,35 @@ fun ParameterRow(
     startLabel: String? = null,
     endLabel: String? = null,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label,
                 fontFamily = DmSans,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.5.sp,
+                fontSize = 15.sp,
                 color = OnSurface,
             )
             Spacer(Modifier.weight(1f))
             Text(
                 text = "${(value * 100).roundToInt()}%",
                 style = Numeric,
-                fontSize = 11.5.sp,
+                fontSize = 12.5.sp,
                 color = OnSurfaceVariant,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(OnSurface.copy(alpha = 0.10f), OnSurface.copy(alpha = 0.05f)),
-                        ),
-                    )
-                    .border(1.dp, OnSurface.copy(alpha = 0.06f), RoundedCornerShape(7.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
-        SliderTrack(value = value, onChange = onChange, accent = accent, contentDescription = label)
+        SliderTrack(value = value, onChange = onChange, accent = Brass, contentDescription = label)
         if (startLabel != null && endLabel != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(startLabel, fontFamily = DmSans, fontSize = 10.sp, color = LabelMuted)
-                Text(endLabel, fontFamily = DmSans, fontSize = 10.sp, color = LabelMuted)
+                Text(startLabel, fontFamily = DmSans, fontSize = 12.5.sp, color = LabelMuted)
+                Text(endLabel, fontFamily = DmSans, fontSize = 12.5.sp, color = LabelMuted)
             }
         }
         Text(
             text = description,
             fontFamily = DmSans,
-            fontSize = 11.5.sp,
-            lineHeight = 16.sp,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
             color = LabelMuted,
         )
     }
@@ -948,30 +917,43 @@ fun PresetRow(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "Start from",
-            fontFamily = DmSans,
-            fontWeight = FontWeight.Medium,
-            fontSize = 11.sp,
-            color = LabelMuted,
-            modifier = Modifier.padding(end = 2.dp),
-        )
-        Presets.forEach { preset ->
-            PresetChip(label = preset.name, dot = preset.color.dot) {
+    val scroll = rememberScrollState()
+    val canScroll by remember { derivedStateOf { scroll.value < scroll.maxValue } }
+    Box(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(scroll),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Start from",
+                fontFamily = DmSans,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.5.sp,
+                color = LabelMuted,
+                modifier = Modifier.padding(end = 2.dp),
+            )
+            Presets.forEach { preset ->
+                PresetChip(label = preset.name, dot = preset.color.dot) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onPreset(preset)
+                }
+            }
+            PresetChip(label = "Surprise", dot = accent) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onPreset(preset)
+                onRandom()
             }
         }
-        PresetChip(label = "Surprise", dot = accent) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onRandom()
+        if (canScroll) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(24.dp)
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Bg))),
+            )
         }
     }
 }
@@ -980,15 +962,15 @@ fun PresetRow(
 private fun PresetChip(label: String, dot: Color, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .height(34.dp)
+            .heightIn(min = 44.dp)
             .pressable(scale = 0.94f, onClick = onClick)
-            .paperChip(RoundedCornerShape(14.dp))
-            .padding(horizontal = 11.dp),
+            .paperChip(RoundedCornerShape(22.dp))
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(6.dp)
+                .size(7.dp)
                 .clip(CircleShape)
                 .background(dot),
         )
@@ -997,7 +979,7 @@ private fun PresetChip(label: String, dot: Color, onClick: () -> Unit) {
             text = label,
             fontFamily = DmSans,
             fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             color = OnSurface,
         )
     }

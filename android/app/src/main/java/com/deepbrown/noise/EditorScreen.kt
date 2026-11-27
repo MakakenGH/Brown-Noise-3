@@ -5,10 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,10 +59,9 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -146,7 +142,7 @@ fun EditorScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .pressable(scale = 0.90f) { requestBack() }
                         .paperChip(CircleShape),
                     contentAlignment = Alignment.Center,
@@ -165,40 +161,40 @@ fun EditorScreen(
                     Text(
                         text = if (editing) "Edit sound" else "New sound",
                         fontFamily = Fraunces,
-                        fontSize = 20.sp,
-                        lineHeight = 26.sp,
+                        fontSize = 22.sp,
+                        lineHeight = 28.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         color = OnSurface,
                     )
                 }
                 Row(
                     modifier = Modifier
-                        .height(40.dp)
+                        .heightIn(min = 48.dp)
                         .pressable(scale = 0.94f) {
                             if (draft.name.isBlank()) showNameSheet = true else onSave(draft)
                         }
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xFFFFF8EA), Color(0xFFDDD1BF)),
+                                listOf(lerp(OnSurface, Color.White, 0.08f), OnSurface),
                             ),
                         )
-                        .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 13.dp),
+                        .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(24.dp))
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         Icons.Default.Check,
                         contentDescription = null,
                         tint = Ink,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(16.dp),
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = "Save",
                         fontFamily = DmSans,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
+                        fontSize = 15.sp,
                         color = Ink,
                     )
                 }
@@ -210,7 +206,7 @@ fun EditorScreen(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(top = 6.dp, bottom = 132.dp),
+                    .padding(top = 6.dp, bottom = 140.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 PresetRow(
@@ -334,8 +330,8 @@ private fun EditorTabs(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(38.dp)
-            .paperChip(RoundedCornerShape(12.dp))
+            .height(48.dp)
+            .paperChip(RoundedCornerShape(16.dp))
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -349,8 +345,8 @@ private fun EditorTabs(
                         if (!active) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(group)
                     }
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (active) OnSurface.copy(alpha = 0.94f) else Color.Transparent)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (active) OnSurface else Color.Transparent)
                     .semantics { this.selected = active },
                 contentAlignment = Alignment.Center,
             ) {
@@ -358,7 +354,7 @@ private fun EditorTabs(
                     text = group.label,
                     fontFamily = DmSans,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     color = if (active) Ink else OnSurfaceVariant,
                 )
             }
@@ -485,26 +481,9 @@ private fun ParameterGroup(
 /** Points down at the play button; shown until preview has been used once. */
 @Composable
 private fun PreviewHint(accent: Color) {
-    val pulse by rememberInfiniteTransition(label = "preview hint").animateFloat(
-        initialValue = 1f,
-        targetValue = 1.035f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3_200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "preview hint pulse",
-    )
     val shape = remember { HintShape() }
     Box(
         modifier = Modifier
-            .graphicsLayer {
-                scaleX = pulse
-                scaleY = pulse
-                transformOrigin = TransformOrigin(
-                    1f - 36.dp.toPx() / size.width,
-                    1f,
-                )
-            }
             .shadow(
                 elevation = 12.dp,
                 shape = shape,
@@ -514,16 +493,16 @@ private fun PreviewHint(accent: Color) {
             )
             .floatingFill(shape, accent = accent)
             .border(1.dp, accent.copy(alpha = 0.35f), shape)
-            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 14.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 15.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PlayPauseIcon(playing = false, tint = accent, size = 10.dp)
-            Spacer(Modifier.width(7.dp))
+            PlayPauseIcon(playing = false, tint = accent, size = 11.dp)
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "Press play to preview",
                 fontFamily = DmSans,
                 fontWeight = FontWeight.Medium,
-                fontSize = 11.5.sp,
+                fontSize = 13.sp,
                 color = OnSurface,
             )
         }
@@ -587,16 +566,9 @@ private fun DeepnessField(
         Modifier
             .fillMaxWidth()
             .height(236.dp)
-            .shadow(
-                elevation = 20.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black,
-                spotColor = Color.Black,
-            )
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF19152C), Color(0xFF0C0818))))
-            .border(1.dp, GlassRim, shape)
+            .background(Brush.verticalGradient(listOf(SurfaceHigher, GroundDeep)))
+            .border(1.dp, Hairline, shape)
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragStart = {
@@ -645,21 +617,21 @@ private fun DeepnessField(
             Text(
                 text = (draft.deep * 100).roundToInt().toString(),
                 fontFamily = FrauncesDisplay,
-                fontSize = 50.sp,
-                lineHeight = 50.sp,
+                fontSize = 52.sp,
+                lineHeight = 52.sp,
                 letterSpacing = (-1.5).sp,
                 color = OnSurface,
             )
             Text(
                 text = "Deepness",
                 fontFamily = DmSans,
-                fontSize = 11.5.sp,
+                fontSize = 12.5.sp,
                 color = OnSurfaceVariant,
             )
             Text(
                 text = "${((Sound.cutoffHz(draft.deep) / 5).roundToInt() * 5)} Hz",
                 style = Numeric,
-                fontSize = 10.sp,
+                fontSize = 12.5.sp,
                 color = LabelMuted,
             )
         }
@@ -671,7 +643,7 @@ private fun DeepnessField(
                     .align(Alignment.BottomStart)
                     .padding(start = 18.dp, bottom = 12.dp),
                 fontFamily = DmSans,
-                fontSize = 10.5.sp,
+                fontSize = 12.5.sp,
                 color = OnSurfaceVariant.copy(alpha = 0.7f),
             )
         }
@@ -710,7 +682,7 @@ private fun DrawScope.drawDepthScene(
     )
 
     // Denser strata below the surface; the air detail lives above it as dust.
-    val strata = if (tier == VisualTier.Lite) 4 else 6
+    val strata = if (tier == VisualTier.Lite) 2 else 4
     for (i in 0 until strata) {
         val p = (i + 1) / (strata + 1f)
         val sy = lineY + (h - lineY - 14.dp.toPx()) * p
@@ -764,8 +736,8 @@ private fun DrawScope.drawDepthScene(
     }
 
     // A warm physical grip rather than a standard slider thumb.
-    val knobW = 30.dp.toPx()
-    val knobH = 8.dp.toPx()
+    val knobW = 40.dp.toPx()
+    val knobH = 10.dp.toPx()
     val knobX = w - 14.dp.toPx() - knobW
     drawRoundRect(
         color = Color.Black.copy(alpha = 0.30f),

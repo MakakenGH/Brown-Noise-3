@@ -156,6 +156,12 @@ fun ColorsOfNoiseApp(
             )
         }
         is Screen.Editor -> {
+            LaunchedEffect(previewHintSeen, previewHintDismissed) {
+                if (!previewHintSeen && !previewHintDismissed) {
+                    delay(8_000)
+                    previewHintDismissed = true
+                }
+            }
             EditorScreen(
                 initial = current.sound?.let { Draft.from(it) }
                     ?: current.seed
