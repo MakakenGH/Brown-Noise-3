@@ -212,7 +212,6 @@ fun ColorsOfNoiseApp(
                 initial = current.sound.name,
                 placeholder = "Placeholder text",
                 confirmLabel = "Save changes",
-                accent = current.sound.color.dot,
                 onSave = { name ->
                     onRenameSound(current.sound, name)
                     sheet = null

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -145,7 +146,7 @@ fun Modifier.pressable(
     val pressed by interaction.collectIsPressedAsState()
     val currentScale by animateFloatAsState(
         targetValue = if (pressed) scale else 1f,
-        animationSpec = tween(90),
+        animationSpec = tween(Motion.PressMs),
         label = "press scale",
     )
     return this
@@ -162,72 +163,73 @@ fun Modifier.pressable(
 }
 
 /**
- * One translucent surface treatment for cards and rows. The aura behind the
- * screen shows through; a dark warm base keeps text readable. No blur.
+ * One opaque paper surface for cards and groups. A hint of the sound colour
+ * may warm the surface, but nothing shows through from behind it.
  */
-fun Modifier.glassFill(
+fun Modifier.paperFill(
     shape: Shape,
     accent: Color? = null,
     strong: Boolean = false,
 ): Modifier {
-    val top = if (accent != null) lerp(GlassTop, accent, 0.10f) else GlassTop
-    val bottom = if (accent != null) lerp(GlassBottom, accent, 0.06f) else GlassBottom
-    val topAlpha = if (strong) 0.60f else 0.44f
-    val bottomAlpha = if (strong) 0.42f else 0.28f
-    return this
-        .clip(shape)
-        .background(
-            Brush.verticalGradient(
-                listOf(
-                    top.copy(alpha = topAlpha),
-                    bottom.copy(alpha = bottomAlpha),
-                ),
-            ),
-        )
-}
-
-fun Modifier.glassPanel(
-    shape: Shape,
-    accent: Color? = null,
-    strong: Boolean = false,
-): Modifier = this
-    .glassFill(shape, accent, strong)
-    .border(1.dp, GlassRim, shape)
-
-fun Modifier.glassChip(shape: Shape): Modifier = this
-    .clip(shape)
-    .background(GlassChip)
-    .border(1.dp, GlassRim.copy(alpha = 0.60f), shape)
-
-/** Flat glass for continuous lists; no per-row gradient banding. */
-fun Modifier.glassFlat(shape: Shape, accent: Color? = null): Modifier {
-    val base = if (accent != null) lerp(GlassTop, accent, 0.14f) else GlassTop
-    return this
-        .clip(shape)
-        .background(base.copy(alpha = 0.40f))
-}
-
-/**
- * Opaque surfaces are reserved for things that float over the app: the player
- * card, dialogs and floating status hints. They must not show the room through.
- */
-fun Modifier.solidSurface(
-    shape: Shape,
-    accent: Color? = null,
-): Modifier {
-    val top = if (accent != null) lerp(SolidTop, accent, 0.10f) else SolidTop
-    val bottom = if (accent != null) lerp(SolidSurface, accent, 0.05f) else SolidSurface
+    val top = when {
+        accent != null -> lerp(SurfaceHigh, accent, if (strong) 0.12f else 0.07f)
+        strong -> SurfaceHigher
+        else -> SurfaceHigh
+    }
+    val bottom = if (accent != null) lerp(Surface, accent, 0.04f) else Surface
     return this
         .clip(shape)
         .background(Brush.verticalGradient(listOf(top, bottom)))
 }
 
-fun Modifier.solidPanel(
+fun Modifier.paperPanel(
+    shape: Shape,
+    accent: Color? = null,
+    strong: Boolean = false,
+): Modifier = this
+    .paperFill(shape, accent, strong)
+    .border(1.dp, Hairline, shape)
+
+fun Modifier.paperChip(shape: Shape): Modifier = this
+    .clip(shape)
+    .background(SurfaceHigh)
+    .border(1.dp, Hairline, shape)
+
+/** Flat paper for continuous lists; no per-row gradient banding. */
+fun Modifier.paperRow(shape: Shape, accent: Color? = null): Modifier {
+    val base = if (accent != null) lerp(Surface, accent, 0.08f) else Surface
+    return this
+        .clip(shape)
+        .background(base)
+}
+
+/** The one recessed treatment for slider grooves and fields. */
+fun Modifier.recess(shape: Shape): Modifier = this
+    .clip(shape)
+    .background(GroundDeep)
+    .border(1.dp, Color.White.copy(alpha = 0.04f), shape)
+
+/**
+ * Warmer, raised surfaces are reserved for things that float over the app:
+ * the player card, dialogs and floating status hints. They are still opaque.
+ */
+fun Modifier.floatingFill(
+    shape: Shape,
+    accent: Color? = null,
+): Modifier {
+    val top = if (accent != null) lerp(SurfaceHigher, accent, 0.08f) else SurfaceHigher
+    val bottom = if (accent != null) lerp(SurfaceHigh, accent, 0.03f) else SurfaceHigh
+    return this
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(top, bottom)))
+}
+
+fun Modifier.floatingPanel(
     shape: Shape,
     accent: Color? = null,
 ): Modifier = this
-    .solidSurface(shape, accent)
-    .border(1.dp, SolidRim, shape)
+    .floatingFill(shape, accent)
+    .border(1.dp, Hairline, shape)
 
 /* ---------------------------------------------------------------------- */
 /* Icons drawn locally                                                     */
@@ -362,18 +364,18 @@ fun ColorOrb(
                 // and a quiet shadow at the lower-right edge.
                 drawCircle(
                     brush = Brush.radialGradient(
-                        0f to lerp(color, Color.White, 0.44f),
-                        0.32f to lerp(color, Color.White, 0.07f),
+                        0f to lerp(color, Color.White, 0.36f),
+                        0.32f to lerp(color, Color.White, 0.06f),
                         0.72f to color,
-                        1f to lerp(color, Color.Black, 0.28f),
+                        1f to lerp(color, Color.Black, 0.26f),
                         center = Offset(w * 0.30f, h * 0.24f),
                         radius = w * 0.98f,
                     ),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        0f to Color.White.copy(alpha = 0.26f),
-                        0.55f to Color.White.copy(alpha = 0.06f),
+                        0f to Color.White.copy(alpha = 0.22f),
+                        0.55f to Color.White.copy(alpha = 0.05f),
                         1f to Color.Transparent,
                         center = Offset(w * 0.28f, h * 0.22f),
                         radius = w * 0.24f,
@@ -410,10 +412,10 @@ fun SheetHandle() {
     Box(
         Modifier
             .padding(top = 10.dp, bottom = 18.dp)
-            .width(36.dp)
+            .width(40.dp)
             .height(4.dp)
             .clip(RoundedCornerShape(2.dp))
-            .background(Track),
+            .background(OnSurface.copy(alpha = 0.22f)),
     )
 }
 
@@ -436,8 +438,8 @@ fun SheetSubtitle(text: String, modifier: Modifier = Modifier) {
         text = text,
         modifier = modifier.fillMaxWidth(),
         fontFamily = DmSans,
-        fontSize = 12.5.sp,
-        lineHeight = 18.sp,
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
         color = OnSurfaceVariant,
     )
 }
@@ -446,37 +448,40 @@ fun SheetSubtitle(text: String, modifier: Modifier = Modifier) {
 fun PrimaryButton(
     text: String,
     onClick: () -> Unit,
-    accent: Color = OnSurface,
     enabled: Boolean = true,
 ) {
     val background by animateColorAsState(
-        if (enabled) accent else SurfaceHigh,
-        tween(220),
+        if (enabled) OnSurface else SurfaceHigh,
+        tween(Motion.StateMs),
         label = "primary background",
     )
     val content by animateColorAsState(
         if (enabled) Ink else LabelMuted,
-        tween(220),
+        tween(Motion.StateMs),
         label = "primary content",
     )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 48.dp)
             .pressable(scale = 0.98f, enabled = enabled, onClick = onClick)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(lerp(background, Color.White, 0.10f), background),
+                    listOf(lerp(background, Color.White, if (enabled) 0.08f else 0f), background),
                 ),
             )
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)),
+            .border(
+                1.dp,
+                if (enabled) Color.White.copy(alpha = 0.28f) else Hairline,
+                RoundedCornerShape(16.dp),
+            ),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.Check, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text, fontFamily = DmSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = content)
+        Text(text, fontFamily = DmSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = content)
     }
 }
 
@@ -511,10 +516,10 @@ fun NameField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .glassPanel(RoundedCornerShape(18.dp))
+            .heightIn(min = 56.dp)
+            .paperPanel(RoundedCornerShape(16.dp))
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         BasicTextField(
@@ -527,7 +532,7 @@ fun NameField(
             textStyle = TextStyle(
                 fontFamily = DmSans,
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 color = OnSurface,
             ),
             cursorBrush = SolidColor(OnSurface),
@@ -542,7 +547,7 @@ fun NameField(
                 },
             decorationBox = { inner ->
                 if (field.text.isEmpty()) {
-                    Text(placeholder, fontFamily = DmSans, fontSize = 14.sp, color = LabelMuted)
+                    Text(placeholder, fontFamily = DmSans, fontSize = 13.sp, color = LabelMuted)
                 }
                 inner()
             },
@@ -561,14 +566,14 @@ fun ActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 60.dp)
             .pressable(scale = 0.995f, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()
         Spacer(Modifier.width(14.dp))
-        Text(label, fontFamily = DmSans, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = content)
+        Text(label, fontFamily = DmSans, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = content)
     }
 }
 
@@ -579,7 +584,7 @@ fun HairlineDivider(startPadding: Dp = 0.dp) {
             .fillMaxWidth()
             .padding(start = startPadding)
             .height(1.dp)
-            .background(Color.White.copy(alpha = 0.065f)),
+            .background(Hairline),
     )
 }
 
@@ -858,7 +863,7 @@ fun ParameterCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .glassPanel(RoundedCornerShape(24.dp)),
+            .paperPanel(RoundedCornerShape(24.dp)),
         content = content,
     )
 }
@@ -960,7 +965,7 @@ private fun PresetChip(label: String, dot: Color, onClick: () -> Unit) {
         modifier = Modifier
             .height(34.dp)
             .pressable(scale = 0.94f, onClick = onClick)
-            .glassChip(RoundedCornerShape(14.dp))
+            .paperChip(RoundedCornerShape(14.dp))
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1019,7 +1024,7 @@ fun HomeHeader(
                 .size(44.dp)
                 .clip(CircleShape)
                 .pressable(scale = 0.90f, onClick = onSettings)
-                .glassChip(CircleShape)
+                .paperChip(CircleShape)
                 .semantics { contentDescription = "Playback settings" },
             contentAlignment = Alignment.Center,
         ) {
@@ -1116,7 +1121,7 @@ fun SoundRow(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
-            .glassFlat(shape, accent = if (active) orbColor else null)
+            .paperRow(shape, accent = if (active) orbColor else null)
             .drawWithContent {
                 drawContent()
                 val stroke = 1.dp.toPx()
@@ -1238,7 +1243,7 @@ fun SavedToast(name: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .height(32.dp)
-            .solidSurface(RoundedCornerShape(16.dp))
+            .floatingFill(RoundedCornerShape(16.dp))
             .border(1.dp, Brass.copy(alpha = 0.26f), RoundedCornerShape(16.dp))
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 12.dp),
@@ -1285,7 +1290,7 @@ fun PlayerChip(
     Row(
         modifier = modifier
             .height(20.dp)
-            .glassChip(RoundedCornerShape(7.dp))
+            .paperChip(RoundedCornerShape(7.dp))
             .then(click)
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1350,7 +1355,7 @@ fun PlayerCard(
                 ambientColor = Color.Black,
                 spotColor = Color.Black,
             )
-            .solidSurface(shape, accent = cardAccent)
+            .floatingFill(shape, accent = cardAccent)
             .drawBehind {
                 drawPlayerAura(
                     accent = cardAccent,
@@ -1638,7 +1643,7 @@ fun EmptySounds(
                             modifier = Modifier
                                 .height(28.dp)
                                 .pressable(scale = 0.95f) { onPreset(preset) }
-                                .glassChip(RoundedCornerShape(14.dp))
+                                .paperChip(RoundedCornerShape(14.dp))
                                 .padding(horizontal = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1714,7 +1719,7 @@ fun ConfirmDialog(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 28.dp)
-                        .solidPanel(RoundedCornerShape(28.dp))
+                        .floatingPanel(RoundedCornerShape(28.dp))
                         .pointerInput(Unit) { detectTapGestures { } }
                         .padding(24.dp),
                 ) {
@@ -1740,7 +1745,7 @@ fun ConfirmDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)
-                                .solidPanel(RoundedCornerShape(16.dp))
+                                .floatingPanel(RoundedCornerShape(16.dp))
                                 .clickable { if (!confirming) onDismiss() },
                             contentAlignment = Alignment.Center,
                         ) {

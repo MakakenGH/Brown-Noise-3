@@ -104,7 +104,7 @@ fun SoundSettingsSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .glassPanel(RoundedCornerShape(24.dp)),
+                    .paperPanel(RoundedCornerShape(24.dp)),
             ) {
                 ActionRow(
                     label = "Edit sound",
@@ -148,7 +148,6 @@ fun NameSheet(
     initial: String,
     placeholder: String,
     confirmLabel: String,
-    accent: Color,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -179,7 +178,6 @@ fun NameSheet(
             )
             PrimaryButton(
                 text = confirmLabel,
-                accent = accent,
                 enabled = value.isNotBlank(),
                 onClick = { onSave(value.trim()) },
             )
@@ -216,7 +214,7 @@ fun PlaybackSettingsSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .glassPanel(RoundedCornerShape(24.dp)),
+                    .paperPanel(RoundedCornerShape(24.dp)),
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -267,7 +265,7 @@ fun PlaybackSettingsSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .glassPanel(RoundedCornerShape(24.dp)),
+                    .paperPanel(RoundedCornerShape(24.dp)),
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                     Text(
@@ -338,7 +336,7 @@ private fun ChoiceChipRow(
                                 )
                                 .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
                         } else {
-                            Modifier.glassChip(shape)
+                            Modifier.paperChip(shape)
                         },
                     ),
                 contentAlignment = Alignment.Center,

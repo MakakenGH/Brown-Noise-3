@@ -143,7 +143,7 @@ fun EditorScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .pressable(scale = 0.90f) { requestBack() }
-                        .glassChip(CircleShape),
+                        .paperChip(CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -309,7 +309,6 @@ fun EditorScreen(
             initial = draft.name,
             placeholder = "e.g. Deep velvet",
             confirmLabel = "Save sound",
-            accent = accent,
             onSave = { name ->
                 val named = draft.copy(name = name)
                 draft = named
@@ -338,7 +337,7 @@ private fun EditorTabs(
         modifier = Modifier
             .fillMaxWidth()
             .height(38.dp)
-            .glassChip(RoundedCornerShape(12.dp))
+            .paperChip(RoundedCornerShape(12.dp))
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -515,7 +514,7 @@ private fun PreviewHint(accent: Color) {
                 ambientColor = accent.copy(alpha = 0.25f),
                 spotColor = accent.copy(alpha = 0.25f),
             )
-            .solidSurface(shape, accent = accent)
+            .floatingFill(shape, accent = accent)
             .border(1.dp, accent.copy(alpha = 0.35f), shape)
             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 14.dp),
     ) {
