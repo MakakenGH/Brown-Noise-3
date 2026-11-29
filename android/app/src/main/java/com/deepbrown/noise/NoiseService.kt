@@ -31,9 +31,13 @@ import androidx.core.app.ServiceCompat
 data class UiState(
     val playing: Boolean = false,
     val params: Params = Params(),
-    val presetId: String? = "velvet",
+    val soundId: String? = null,
+    val soundName: String = "Brown Noise",
+    val loaded: Boolean = false,
     val timerEndWall: Long = 0L,
     val timerMin: Int = 0,
+    val fadeInSec: Int = 2,
+    val fadeOutSec: Int = 300,
     val error: String? = null,
 )
 
@@ -59,12 +63,16 @@ class NoiseService : Service() {
     private lateinit var wakeLock: PowerManager.WakeLock
 
     private var params = Params()
-    private var presetId: String? = "velvet"
+    private var soundId: String? = null
+    private var soundName: String = "Brown Noise"
+    private var loaded = false
     private var playing = false
     private var resumeOnFocusGain = false
     private var foregroundStarted = false
     private var timerEndWall = 0L
     private var timerMin = 0
+    private var fadeInSec = 2
+    private var fadeOutSec = 300
     private var errorText: String? = null
     @Volatile private var destroyed = false
 
@@ -82,7 +90,7 @@ class NoiseService : Service() {
                 if (playing) pauseInternal(abandonFocus = false, clearSleepTimer = false)
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                // Brown noise is already quiet; do not duck.
+                // The noise is already quiet; do not duck.
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 if (resumeOnFocusGain) {
@@ -118,12 +126,14 @@ class NoiseService : Service() {
         audioManager = getSystemService(AudioManager::class.java)
         engine = NoiseEngine(this)
         engine.setParams(params)
+        engine.setFadeIn(fadeInSec)
+        engine.setSleepFade(fadeOutSec * 1000L)
         engine.onUnexpectedStop = {
             handler.post { onAudioTrackStopped() }
         }
 
         val power = getSystemService(PowerManager::class.java)
-        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DeepBrown:playback").apply {
+        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ColorsOfNoise:playback").apply {
             setReferenceCounted(false)
         }
 
@@ -138,7 +148,32 @@ class NoiseService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_PLAY -> play()
+            ACTION_PLAY -> {
+                if (intent.hasExtra(EXTRA_COLOR)) {
+                    val newParams = Params(
+                        deep = intent.getFloatExtra(EXTRA_DEEP, params.deep),
+                        rumble = intent.getFloatExtra(EXTRA_RUMBLE, params.rumble),
+                        width = intent.getFloatExtra(EXTRA_WIDTH, params.width),
+                        swell = intent.getFloatExtra(EXTRA_SWELL, params.swell),
+                        volume = intent.getFloatExtra(EXTRA_VOLUME, params.volume),
+                        color = NoiseColor.fromKey(intent.getStringExtra(EXTRA_COLOR)),
+                        rain = intent.getFloatExtra(EXTRA_RAIN, params.rain),
+                        drops = intent.getFloatExtra(EXTRA_DROPS, params.drops),
+                        plink = intent.getFloatExtra(EXTRA_PLINK, params.plink),
+                        wind = intent.getFloatExtra(EXTRA_WIND, params.wind),
+                        fan = intent.getFloatExtra(EXTRA_FAN, params.fan),
+                        air = intent.getFloatExtra(EXTRA_AIR, params.air),
+                        drift = intent.getFloatExtra(EXTRA_DRIFT, params.drift),
+                    ).clamped()
+                    startSound(
+                        newParams,
+                        intent.getStringExtra(EXTRA_NAME) ?: "Noise",
+                        intent.getStringExtra(EXTRA_ID),
+                    )
+                } else {
+                    play()
+                }
+            }
             ACTION_PAUSE -> {
                 resumeOnFocusGain = false
                 pauseInternal(abandonFocus = true)
@@ -147,6 +182,29 @@ class NoiseService : Service() {
             ACTION_TIMER -> setTimer(intent.getIntExtra(EXTRA_MINUTES, 0))
         }
         return START_NOT_STICKY
+    }
+
+    /** Starts a different sound, or crossfades to it when already playing. */
+    private fun startSound(newParams: Params, name: String, id: String?) {
+        val wasPlaying = playing
+        params = newParams
+        soundName = name
+        soundId = id
+        loaded = true
+        persist()
+        updateSession()
+        if (!wasPlaying) {
+            play()
+            return
+        }
+        engine.setMasterTarget(0.0)
+        handler.postDelayed({
+            if (!playing) return@postDelayed
+            engine.setParams(params)
+            engine.setMasterTarget(1.0)
+        }, 180L)
+        updateNotification()
+        publish()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -192,10 +250,13 @@ class NoiseService : Service() {
         errorText = null
 
         engine.setParams(params)
+        engine.setFadeIn(fadeInSec)
         engine.setSleepEnd(0L)
         engine.setMasterTarget(1.0)
         if (!engine.isRunning) engine.start()
         playing = true
+        loaded = true
+        persist()
 
         if (!wakeLock.isHeld) wakeLock.acquire()
         applyTimerOnPlay()
@@ -235,8 +296,11 @@ class NoiseService : Service() {
 
     private fun stopPlayback() {
         playing = false
+        loaded = false
+        soundId = null
         resumeOnFocusGain = false
         clearTimer()
+        persist()
         engine.setSleepEnd(0L)
         engine.setMasterTarget(0.0)
         publish()
@@ -255,11 +319,46 @@ class NoiseService : Service() {
         }, FADE_OUT_MS + 80L)
     }
 
+    /** Stops playback entirely (used when the active sound is deleted). */
+    fun stop() {
+        stopPlayback()
+    }
+
     /* Called by the UI (through the binder). */
-    fun updateParams(newParams: Params, newPresetId: String?) {
+    fun updateParams(newParams: Params, name: String? = null, id: String? = null) {
+        val colorChanged = newParams.color != params.color
         params = newParams.clamped()
-        presetId = newPresetId
+        if (name != null) {
+            soundName = name
+            soundId = id
+        }
+        persist()
+        updateSession()
+        if (playing && colorChanged) {
+            engine.setMasterTarget(0.0)
+            handler.postDelayed({
+                if (!playing) return@postDelayed
+                engine.setParams(params)
+                engine.setMasterTarget(1.0)
+            }, 180L)
+        } else {
+            engine.setParams(params)
+        }
+        if (playing) updateNotification()
+        publish()
+    }
+
+    fun setVolume(value: Float) {
+        params = params.copy(volume = value.coerceIn(0f, 1f))
         engine.setParams(params)
+        persist()
+        publish()
+    }
+
+    fun setIdentity(id: String?, name: String) {
+        soundId = id
+        soundName = name
+        loaded = true
         persist()
         updateSession()
         if (playing) updateNotification()
@@ -279,13 +378,38 @@ class NoiseService : Service() {
         timerEndWall = System.currentTimeMillis() + minutes * 60_000L
         handler.removeCallbacks(timerRunnable)
         handler.postDelayed(timerRunnable, minutes * 60_000L)
+        engine.setSleepFade(timerFadeMs(minutes))
         if (playing) engine.setSleepEnd(SystemClock.elapsedRealtime() + minutes * 60_000L)
+        publish()
+    }
+
+    private fun timerFadeMs(minutes: Int): Long =
+        minOf(fadeOutSec * 1000L, minutes * 60_000L / 2)
+
+    fun setFadeIn(seconds: Int) {
+        fadeInSec = seconds.coerceIn(0, 10)
+        engine.setFadeIn(fadeInSec)
+        persist()
+        publish()
+    }
+
+    fun setFadeOut(seconds: Int) {
+        fadeOutSec = seconds.coerceIn(30, 1200)
+        if (timerMin > 0) {
+            val remaining = timerEndWall - System.currentTimeMillis()
+            if (remaining > 0L) {
+                engine.setSleepFade(minOf(fadeOutSec * 1000L, remaining / 2))
+            }
+        }
+        persist()
         publish()
     }
 
     fun snapshot(): UiState = state
 
     fun scope(): FloatArray? = engine.scope()
+
+    fun bands(): FloatArray? = engine.bands()
 
     /* ------------------------------------------------------------------ */
     /* State                                                               */
@@ -311,9 +435,13 @@ class NoiseService : Service() {
         state = UiState(
             playing = playing,
             params = params,
-            presetId = presetId,
+            soundId = soundId,
+            soundName = soundName,
+            loaded = loaded,
             timerEndWall = timerEndWall,
             timerMin = timerMin,
+            fadeInSec = fadeInSec,
+            fadeOutSec = fadeOutSec,
             error = errorText,
         )
         listener?.invoke(state)
@@ -329,6 +457,7 @@ class NoiseService : Service() {
         }
         handler.removeCallbacks(timerRunnable)
         handler.postDelayed(timerRunnable, remaining)
+        engine.setSleepFade(minOf(fadeOutSec * 1000L, remaining / 2))
         engine.setSleepEnd(SystemClock.elapsedRealtime() + remaining)
     }
 
@@ -339,14 +468,32 @@ class NoiseService : Service() {
     }
 
     private fun loadState() {
+        val rain = if (prefs.contains(KEY_RAIN)) {
+            prefs.getFloat(KEY_RAIN, 0f)
+        } else {
+            prefs.getFloat(KEY_TEXTURE_LEGACY, 0f)
+        }
         params = Params(
             deep = prefs.getFloat(KEY_DEEP, 0.50f),
             rumble = prefs.getFloat(KEY_RUMBLE, 0.35f),
             width = prefs.getFloat(KEY_WIDTH, 0.60f),
             swell = prefs.getFloat(KEY_SWELL, 0.10f),
             volume = prefs.getFloat(KEY_VOLUME, 0.55f),
+            color = NoiseColor.fromKey(prefs.getString(KEY_COLOR, null)),
+            rain = rain,
+            drops = prefs.getFloat(KEY_DROPS, if (rain > 0f) 0.6f else 0f),
+            plink = prefs.getFloat(KEY_PLINK, if (rain > 0f) 0.1f else 0f),
+            wind = prefs.getFloat(KEY_WIND, 0f),
+            fan = prefs.getFloat(KEY_FAN, 0f),
+            air = prefs.getFloat(KEY_AIR, 0f),
+            drift = prefs.getFloat(KEY_DRIFT, 0f),
         ).clamped()
-        presetId = prefs.getString(KEY_PRESET, "velvet")
+        soundId = prefs.getString(KEY_SOUND_ID, null)
+        soundName = prefs.getString(KEY_SOUND_NAME, null)
+            ?: "${params.color.label} Noise"
+        loaded = prefs.getBoolean(KEY_LOADED, false)
+        fadeInSec = prefs.getInt(KEY_FADE_IN, 2).coerceIn(0, 10)
+        fadeOutSec = prefs.getInt(KEY_FADE_OUT, 300).coerceIn(30, 1200)
     }
 
     private fun persist() {
@@ -356,7 +503,19 @@ class NoiseService : Service() {
             .putFloat(KEY_WIDTH, params.width)
             .putFloat(KEY_SWELL, params.swell)
             .putFloat(KEY_VOLUME, params.volume)
-            .putString(KEY_PRESET, presetId)
+            .putFloat(KEY_RAIN, params.rain)
+            .putFloat(KEY_DROPS, params.drops)
+            .putFloat(KEY_PLINK, params.plink)
+            .putFloat(KEY_WIND, params.wind)
+            .putFloat(KEY_FAN, params.fan)
+            .putFloat(KEY_AIR, params.air)
+            .putFloat(KEY_DRIFT, params.drift)
+            .putString(KEY_COLOR, params.color.name)
+            .putString(KEY_SOUND_NAME, soundName)
+            .putString(KEY_SOUND_ID, soundId)
+            .putBoolean(KEY_LOADED, loaded)
+            .putInt(KEY_FADE_IN, fadeInSec)
+            .putInt(KEY_FADE_OUT, fadeOutSec)
             .apply()
     }
 
@@ -388,7 +547,7 @@ class NoiseService : Service() {
     /* ------------------------------------------------------------------ */
 
     private fun createSession() {
-        session = MediaSession(this, "DeepBrown").apply {
+        session = MediaSession(this, "ColorsOfNoise").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = this@NoiseService.play()
                 override fun onPause() {
@@ -408,12 +567,12 @@ class NoiseService : Service() {
     }
 
     private fun updateSession() {
-        val name = presetName()
+        val color = "${params.color.label} Noise"
         session.setMetadata(
             MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, "Deep brown noise")
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, name)
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, "Deep Brown")
+                .putString(MediaMetadata.METADATA_KEY_TITLE, soundName)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, color)
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, "Colors of Noise")
                 .build(),
         )
         val pb = PlaybackState.Builder()
@@ -438,7 +597,7 @@ class NoiseService : Service() {
             "Playback",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Background brown-noise playback"
+            description = "Background noise playback"
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
@@ -466,8 +625,10 @@ class NoiseService : Service() {
         val icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_noise)
-            .setContentTitle("Deep brown noise")
-            .setContentText(if (playing) "${presetName()} · Playing" else "Paused")
+            .setContentTitle(soundName)
+            .setContentText(
+                if (playing) "${params.color.label} Noise · Playing" else "Paused",
+            )
             .setContentIntent(contentIntent())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -527,8 +688,6 @@ class NoiseService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun presetName(): String = Presets.byId(presetId)?.name ?: "Custom"
-
     private fun registerNoisyReceiver() {
         val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -544,6 +703,21 @@ class NoiseService : Service() {
         const val ACTION_STOP = "com.deepbrown.noise.STOP"
         const val ACTION_TIMER = "com.deepbrown.noise.TIMER"
         const val EXTRA_MINUTES = "minutes"
+        const val EXTRA_DEEP = "deep"
+        const val EXTRA_RUMBLE = "rumble"
+        const val EXTRA_WIDTH = "width"
+        const val EXTRA_SWELL = "swell"
+        const val EXTRA_VOLUME = "volume"
+        const val EXTRA_COLOR = "color"
+        const val EXTRA_RAIN = "rain"
+        const val EXTRA_DROPS = "drops"
+        const val EXTRA_PLINK = "plink"
+        const val EXTRA_WIND = "wind"
+        const val EXTRA_FAN = "fan"
+        const val EXTRA_AIR = "air"
+        const val EXTRA_DRIFT = "drift"
+        const val EXTRA_NAME = "name"
+        const val EXTRA_ID = "id"
 
         private const val CHANNEL_ID = "playback"
         private const val NOTIF_ID = 42
@@ -554,6 +728,19 @@ class NoiseService : Service() {
         private const val KEY_WIDTH = "width"
         private const val KEY_SWELL = "swell"
         private const val KEY_VOLUME = "volume"
-        private const val KEY_PRESET = "preset"
+        private const val KEY_RAIN = "rain"
+        private const val KEY_DROPS = "drops"
+        private const val KEY_PLINK = "plink"
+        private const val KEY_WIND = "wind"
+        private const val KEY_FAN = "fan"
+        private const val KEY_TEXTURE_LEGACY = "texture"
+        private const val KEY_AIR = "air"
+        private const val KEY_DRIFT = "drift"
+        private const val KEY_COLOR = "color"
+        private const val KEY_SOUND_NAME = "sound_name"
+        private const val KEY_SOUND_ID = "sound_id"
+        private const val KEY_LOADED = "sound_loaded"
+        private const val KEY_FADE_IN = "fade_in_sec"
+        private const val KEY_FADE_OUT = "fade_out_sec"
     }
 }

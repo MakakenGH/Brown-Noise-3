@@ -9,30 +9,39 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
 
     private var service: NoiseService? = null
     private val ui = mutableStateOf(UiState())
+    private val sounds = mutableStateListOf<SavedSound>()
+    private val showReorderHint = mutableStateOf(false)
     private var bound = false
+    private lateinit var store: SoundStore
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val s = (binder as? NoiseService.LocalBinder)?.service ?: return
             service = s
             s.listener = { ui.value = it }
-            ui.value = s.snapshot()
+            val snapshot = s.snapshot()
+            ui.value = snapshot
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -48,32 +57,57 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        store = SoundStore(this)
+        sounds.addAll(store.loadSounds())
+        showReorderHint.value = !store.reorderHintSeen
         enableEdgeToEdge()
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
         setContent {
-            DeepBrownTheme {
-                RequestNotificationPermission()
-                val state = ui.value
-                DeepBrownScreen(
-                    state = state,
-                    onToggle = { if (state.playing) pausePlayback() else startPlayback() },
-                    onDeep = { value -> update(state.params.copy(deep = value)) },
-                    onPreset = { preset -> update(preset.applyTo(state.params)) },
-                    onPrevPreset = { stepPreset(-1) },
-                    onNextPreset = { stepPreset(1) },
-                    onParam = { key, value -> update(state.params.with(key, value)) },
-                    onTimer = { minutes ->
-                        ui.value = ui.value.copy(
-                            timerMin = minutes,
-                            timerEndWall = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L,
-                        )
-                        service?.setTimer(minutes)
-                    },
-                    scope = { service?.scope() },
-                )
+            CompositionLocalProvider(LocalIndication provides NoIndication) {
+                ColorsOfNoiseTheme {
+                    RequestNotificationPermission()
+                    val error = ui.value.error
+                    LaunchedEffect(error) {
+                        if (error != null) {
+                            Toast.makeText(this@MainActivity, error, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    ColorsOfNoiseApp(
+                        ui = ui.value,
+                        sounds = sounds.toList(),
+                        onQuick = ::toggleQuick,
+                        onPlaySound = ::toggleSound,
+                        onToggleNowPlaying = ::toggleNowPlaying,
+                        onSaveDraft = ::saveDraft,
+                        onDeleteSound = ::deleteSound,
+                        onMoveSound = ::moveSound,
+                        onReorderFinished = ::persistOrder,
+                        onReorderHintSeen = ::markReorderHintSeen,
+                        showReorderHint = showReorderHint.value,
+                        onRenameSound = ::renameSound,
+                        onVolume = ::setVolume,
+                        onTimer = ::setTimer,
+                        onFadeIn = {
+                            ui.value = ui.value.copy(fadeInSec = it)
+                            service?.setFadeIn(it)
+                        },
+                        onFadeOut = {
+                            ui.value = ui.value.copy(fadeOutSec = it)
+                            service?.setFadeOut(it)
+                        },
+                        onPreviewStart = ::startPreview,
+                        onPreviewStop = ::pausePlayback,
+                        onDiscardPreview = ::discardPreview,
+                        onPreviewParams = ::updatePreview,
+                        previewHintSeen = store.previewHintSeen,
+                        onPreviewHintSeen = { store.previewHintSeen = true },
+                        scope = { service?.scope() },
+                        bands = { service?.bands() },
+                    )
+                }
             }
         }
     }
@@ -96,11 +130,29 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun startPlayback() {
-        ContextCompat.startForegroundService(
-            this,
-            Intent(this, NoiseService::class.java).setAction(NoiseService.ACTION_PLAY),
-        )
+    /* ------------------------------------------------------------------ */
+    /* Playback                                                            */
+    /* ------------------------------------------------------------------ */
+
+    private fun startPlayback(params: Params, name: String, id: String?) {
+        val intent = Intent(this, NoiseService::class.java)
+            .setAction(NoiseService.ACTION_PLAY)
+            .putExtra(NoiseService.EXTRA_DEEP, params.deep)
+            .putExtra(NoiseService.EXTRA_RUMBLE, params.rumble)
+            .putExtra(NoiseService.EXTRA_WIDTH, params.width)
+            .putExtra(NoiseService.EXTRA_SWELL, params.swell)
+            .putExtra(NoiseService.EXTRA_VOLUME, params.volume)
+            .putExtra(NoiseService.EXTRA_COLOR, params.color.name)
+            .putExtra(NoiseService.EXTRA_RAIN, params.rain)
+            .putExtra(NoiseService.EXTRA_DROPS, params.drops)
+            .putExtra(NoiseService.EXTRA_PLINK, params.plink)
+            .putExtra(NoiseService.EXTRA_WIND, params.wind)
+            .putExtra(NoiseService.EXTRA_FAN, params.fan)
+            .putExtra(NoiseService.EXTRA_AIR, params.air)
+            .putExtra(NoiseService.EXTRA_DRIFT, params.drift)
+            .putExtra(NoiseService.EXTRA_NAME, name)
+            .putExtra(NoiseService.EXTRA_ID, id)
+        ContextCompat.startForegroundService(this, intent)
     }
 
     private fun pausePlayback() {
@@ -112,20 +164,155 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun update(params: Params) {
-        val id = Presets.match(params)?.id
-        ui.value = ui.value.copy(params = params, presetId = id)
-        service?.updateParams(params, id)
+    private fun toggleQuick(color: NoiseColor) {
+        val state = ui.value
+        if (state.playing && state.soundId == null && state.params.color == color) {
+            pausePlayback()
+        } else {
+            startPlayback(quickParams(color, store.volume), "${color.label} Noise", null)
+        }
     }
 
-    private fun stepPreset(direction: Int) {
-        val presets = Presets.all
-        val current = presets.indexOfFirst { it.id == ui.value.presetId }
-        val next = when {
-            current < 0 -> if (direction > 0) 0 else presets.size - 1
-            else -> (current + direction + presets.size) % presets.size
+    private fun toggleSound(sound: SavedSound) {
+        val state = ui.value
+        if (state.playing && state.soundId == sound.id) {
+            pausePlayback()
+        } else {
+            startPlayback(sound.params(store.volume), sound.name, sound.id)
         }
-        update(presets[next].applyTo(ui.value.params))
+    }
+
+    private fun toggleNowPlaying() {
+        val state = ui.value
+        if (!state.loaded) return
+        if (state.playing) {
+            pausePlayback()
+        } else {
+            startPlayback(state.params, state.soundName, state.soundId)
+        }
+    }
+
+    private fun discardPreview() {
+        if (ui.value.soundId != null) return
+        val s = service
+        if (s != null) {
+            s.stop()
+        } else {
+            startService(Intent(this, NoiseService::class.java).setAction(NoiseService.ACTION_STOP))
+        }
+    }
+
+    private fun startPreview(draft: Draft) {
+        startPlayback(
+            draft.params(store.volume),
+            draft.name.ifBlank { "Custom sound" },
+            null,
+        )
+    }
+
+    private fun updatePreview(draft: Draft) {
+        val name = draft.name.ifBlank { "Custom sound" }
+        if (ui.value.playing) {
+            service?.updateParams(draft.params(store.volume), name, null)
+        } else {
+            startPlayback(draft.params(store.volume), name, null)
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Collection                                                          */
+    /* ------------------------------------------------------------------ */
+
+    private fun saveDraft(draft: Draft, editingId: String?, adoptPlayback: Boolean): SavedSound {
+        val id = editingId ?: UUID.randomUUID().toString()
+        val sound = SavedSound(
+            id = id,
+            name = draft.name,
+            color = draft.color,
+            deep = draft.deep,
+            rumble = draft.rumble,
+            width = draft.width,
+            swell = draft.swell,
+            rain = draft.rain,
+            drops = draft.drops,
+            plink = draft.plink,
+            wind = draft.wind,
+            fan = draft.fan,
+            air = draft.air,
+            drift = draft.drift,
+        )
+        val index = sounds.indexOfFirst { it.id == id }
+        if (index >= 0) sounds[index] = sound else sounds.add(0, sound)
+        store.saveSounds(sounds.toList())
+
+        val state = ui.value
+        if (adoptPlayback) {
+            service?.updateParams(sound.params(store.volume), sound.name, sound.id)
+        } else if (state.soundId == sound.id) {
+            service?.updateParams(sound.params(store.volume), sound.name, sound.id)
+        }
+        return sound
+    }
+
+    private fun deleteSound(sound: SavedSound) {
+        sounds.removeAll { it.id == sound.id }
+        store.saveSounds(sounds.toList())
+        if (ui.value.soundId == sound.id) {
+            val s = service
+            if (s != null) {
+                s.stop()
+            } else {
+                startService(Intent(this, NoiseService::class.java).setAction(NoiseService.ACTION_STOP))
+            }
+        }
+    }
+
+    private fun moveSound(from: Int, to: Int) {
+        if (from == to || from !in sounds.indices || to !in sounds.indices) return
+        val sound = sounds.removeAt(from)
+        sounds.add(to, sound)
+    }
+
+    private fun persistOrder() {
+        store.saveSounds(sounds.toList())
+    }
+
+    private fun markReorderHintSeen() {
+        if (showReorderHint.value) {
+            showReorderHint.value = false
+            store.reorderHintSeen = true
+        }
+    }
+
+    private fun renameSound(sound: SavedSound, name: String) {
+        val index = sounds.indexOfFirst { it.id == sound.id }
+        if (index < 0) return
+        sounds[index] = sound.copy(name = name)
+        store.saveSounds(sounds.toList())
+        if (ui.value.soundId == sound.id) service?.setIdentity(sound.id, name)
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Settings                                                            */
+    /* ------------------------------------------------------------------ */
+
+    private fun setVolume(value: Float) {
+        store.volume = value
+        ui.value = ui.value.copy(params = ui.value.params.copy(volume = value))
+        service?.setVolume(value)
+    }
+
+    private fun setTimer(minutes: Int) {
+        val s = service
+        if (s != null) {
+            s.setTimer(minutes)
+        } else {
+            startService(
+                Intent(this, NoiseService::class.java)
+                    .setAction(NoiseService.ACTION_TIMER)
+                    .putExtra(NoiseService.EXTRA_MINUTES, minutes),
+            )
+        }
     }
 }
 

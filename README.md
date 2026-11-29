@@ -1,33 +1,50 @@
-# Deep Brown: brown noise generator (PWA)
+# Colors of Noise: noise generator (Android)
 
-Brown noise is generated live on the device (an AudioWorklet, off the main thread), so depth can be changed
-while it plays and it never repeats. Works offline once loaded. When the app is hidden, a seamlessly looping
-90-second render of the same sound takes over so playback can continue with the screen off.
+A native Android app that generates white, brown, pink and green noise live on
+the device, with a synthesized rain layer and a set of sound-shaping controls.
+Nothing is streamed or pre-recorded, so sounds never repeat and can be shaped
+while they play.
 
-## Native Android app (recommended for overnight use)
+## What it does
 
-A web app cannot guarantee audio through a whole night: Chrome may freeze or kill the page, and a PWA has no
-foreground service. The `android/` folder contains a small native Android app that fixes that:
+* Colors of Noise: tap White, Brown, Pink or Green to start a generic noise of
+  that colour. It plays immediately and is not added to your collection.
+* My sounds: save your own sounds with a name, colour, deepness, rumble, air,
+  wind, fan, rain, drops, plink, width, swell and drift. Tap a saved sound to
+  play or stop it; its three-dot menu opens edit, rename and delete. Add a sound
+  with the plus next to the header. Hold a card and drag to reorder the collection.
+* Start from presets such as Drizzle, Rain, Downpour, Plinks, Wind, Fan,
+  Aircon, Breeze, Still, Ocean, Night and Focus, or tap Surprise for a random
+  starting point.
+* A now-playing card above the bottom bar always shows the loaded sound and lets
+  you play or pause it. Tap its body to open the sound in the editor.
+* Volume, a sleep timer (15 min, 30 min, 1 h, 2 h) and fades (a gentle start
+  and a 30 s to 20 min sleep fade) live in Playback settings; the remaining
+  time appears in the now-playing card while a timer is running.
+* The Noise Generator editor previews changes live while it plays.
+* Playback runs in a foreground media service, so it keeps going when the app is
+  minimized, the screen is off, or the activity is gone. Lock-screen and headset
+  controls work, including over Bluetooth.
+* No `INTERNET` permission: everything is generated on the phone.
 
-* the noise is generated natively and played by an `AudioTrack` from a foreground media service,
-* it keeps playing when the app is minimized, the screen is off, or the activity is gone,
-* it works over Bluetooth with lock-screen/headset controls,
-* a sleep timer fades out and stops the service,
-* it has no `INTERNET` permission, so it is fully offline.
+The persistent playback notification is required by Android for continuous
+background audio; use its **Stop** action to end playback.
 
-Install `dist/deep-brown.apk` on the phone (allow “install unknown apps” for the file manager), or connect it with
-USB debugging enabled and run:
+## Install
+
+Install the APK on the phone (allow “install unknown apps” for the file
+manager), or connect it with USB debugging enabled and run:
 
 ```
-/tmp/opencode/toolchain/android-sdk/platform-tools/adb install -r dist/deep-brown.apk
+adb install -r dist/colors-of-noise.apk
 ```
 
-The app keeps the same six presets and remembers the last selected one. The persistent playback notification is
-required by Android for continuous background audio; use its **Stop** action to end playback. If your phone has
-aggressive battery management, set Deep Brown to **Unrestricted** (Settings → Apps → Deep Brown → App battery
-usage).
+If your phone has aggressive battery management, set Colors of Noise to
+**Unrestricted** (Settings → Apps → Colors of Noise → App battery usage).
 
-Build it yourself with JDK 17 and Android SDK 35:
+## Build
+
+Build with JDK 17 and Android SDK 35:
 
 ```
 cd android
@@ -37,38 +54,25 @@ cd android
 
 (`assembleDebug` also works for development.)
 
-## Run it
+The project is a single-module Kotlin/Compose app:
 
-A PWA needs HTTPS (or `localhost`). Opening `index.html` from the file system will not work.
-
-* Quick test on your computer:  `python3 -m http.server 8080` in this folder, then open http://localhost:8080
-* To use it on your Android phone: upload this folder to any static HTTPS host
-  (GitHub Pages, Cloudflare Pages, Netlify Drop, your own server), open the URL in Chrome, then
-  menu > "Install app" (or tap the Install button in the app).
-
-## Background playback on Android
-
-Android stops Web Audio and MediaStreams as soon as the app is hidden or the screen turns off. To keep playing,
-the app renders the current sound to a short, seamless WAV file (with the same worklet), and hands that file to
-its `<audio>` element the moment it goes to the background. Nothing to configure; the lock-screen player controls
-the same file.
-
-Battery settings can still stop any app in the background:
-
-1. Set battery use to **Unrestricted** for Chrome and the installed Deep Brown app, if Android lists it separately:
-   Settings > Apps > Chrome (or Deep Brown) > App battery usage. Menu names vary by Android version.
-2. Don't force-close the app from the recents screen while it plays. A web app cannot override the phone's
-   system-level power or audio-focus controls.
-
-The file is rendered while the app is visible, shortly after playback starts or the sound changes, so hiding the
-app hands over instantly.
-
-## Files
-
-index.html, styles.css, app.js        the PWA
-noise-processor.js                    the PWA's noise generator (audio thread)
-noise-clip.js                         PWA sound mapping and the background WAV render
-android/                              native Android app for reliable background playback
-sw.js, manifest.webmanifest, icons/   PWA offline + installability
-
-When you change any file, bump `CACHE` in sw.js so installed copies pick up the update on next launch.
+```
+android/app/src/main/java/com/deepbrown/noise/
+  MainActivity.kt   UI entry point, service binding and library actions
+  App.kt            Home/editor navigation and bottom sheets
+  HomeScreen.kt     Quick Noise, the sound collection and bottom bar
+  EditorScreen.kt   Noise Generator editor with live preview and sound shaping
+  Sheets.kt         Sound settings, rename/naming and playback sheets
+  Components.kt     Rows, sliders, colour picker, icons and small parts
+  Presets.kt        Curated starting points and the random draft
+  Theme.kt          Palette and typography
+  Model.kt          Noise colours, saved sounds and editor drafts
+  SoundStore.kt     Local persistence for the collection and volume
+  NoiseService.kt   foreground media service, notification, media session
+  NoiseEngine.kt    AudioTrack playback and gain/fade handling
+  NoiseDsp.kt       noise generators and filter chain
+  Sound.kt          parameter mapping and loudness model
+android/app/src/main/res/font/   Fraunces and DM Sans (SIL Open Font License)
+android/app/src/test/           JVM tests for the DSP
+licenses/                       Font licences
+```
